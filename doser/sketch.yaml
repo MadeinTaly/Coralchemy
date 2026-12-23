@@ -1,0 +1,2 @@
+# Due spazi per il firmware, così un aggiornamento che non regge torna indietro. Con lo schema predefinito non entra.
+default_fqbn: esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs

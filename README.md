@@ -1,0 +1,87 @@
+![Reefwright: two dosing pumps in the web interface](docs/cover.png)
+
+# Reefwright
+
+**Created by [MadeinTaly](https://github.com/MadeinTaly)** · Copyright © 2026 MadeinTaly · [AGPL-3.0](LICENSE)
+
+Dosing pumps and pH/temperature probes for reef aquariums, on ESP32-C3. Each device works on its own; together they share
+their state over ESP-NOW and Wi-Fi at the same time.
+
+**[Try the demo](https://madeintaly.github.io/Reefwright/)**: the real interfaces with simulated data, faults included.
+Interface, code comments and messages are in Italian.
+
+> **Status: not yet proven on hardware.** Everything below has been tested in simulation only. Do the first runs with water
+> and a measuring cylinder, outside the tank.
+
+## Doser
+
+- 1 to 8 peristaltic pumps, one running at a time.
+- **A hard limit per pump**, valid for the calendar day and for any 23 hours, kept across restarts. Every dose is recorded
+  before the pump starts: a power cut can give less, never more. Missed doses are never made up.
+- Changes that affect what reaches the tank need a confirmation enforced by the firmware; resetting the count needs two.
+- Guided calibration: a first or very different result must be repeated within 10 %.
+- Current sensing detects a blocked, disconnected or shorted pump. The BOOT button stops the pumps even if the network hangs.
+- Water test log: enter KH, calcium, magnesium, nitrate and phosphate. It works out the daily
+  consumption of KH, calcium and magnesium and suggests a dose. It never changes the dose by itself.
+- Estimated bottle level, alerts through any endpoint that accepts `{"text","topic"}`.
+- 30 days of history, kept across restarts by an MQTT broker; without one it starts over.
+- Optional, read-only, over the same broker: shows the light of a [Heliarch](https://github.com/MadeinTaly/Heliarch) lamp next to pH and doses.
+
+## Probes
+
+pH and temperature through an ADS1115, guided two-point pH calibration, electrode health, thresholds with alerts, three days
+of history (kept by the broker, as above). `GET /api` returns the readings as JSON, ready for a Home Assistant REST sensor.
+
+Devices exchange **state only, never commands**, and no reading from another device can change a dose.
+
+## Wiring the doser
+
+| ESP32-C3 Super Mini | To |
+|---|---|
+| GPIO4, 5, 3, 10, 0, 1, 7, 20 | IN1 of the DRV8871 for pump 1 to 8 |
+| GND | IN2 of every DRV8871 |
+| GPIO6, GPIO2 | SDA, SCL of the INA3221, one module every three pumps (0x40, 0x41, 0x42) |
+| 5V | 5 V from a step-down converter, set **before** connecting it |
+
+Add a 4.7 kΩ resistor between each IN1 and GND, so the pumps stay off while the chip starts. Feed each driver through one
+INA3221 channel. The VM pin of the DRV8871 carries the motor voltage: never connect it to the ESP32.
+
+Probes: ADS1115 on GPIO8 (SDA) and GPIO9 (SCL); A0 thermistor, A1 pH amplifier, A3 half of the supply voltage.
+
+## Build
+
+```
+cp doser/secrets.h.example doser/secrets.h     # set at least AP_PASS
+cp probes/secrets.h.example probes/secrets.h     # same
+arduino-cli compile --library node --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs doser
+arduino-cli compile --library node --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs probes
+```
+
+Tested with the `esp32:esp32` 4.0.0 core and ArduinoJson 7.4.3; the probes also need Adafruit ADS1X15. Without a known
+network the device opens its own access point with a setup page. New firmware reverts by itself if Wi-Fi does not hold.
+
+`/` loads the full interface from `UI_URL`, for example `https://madeintaly.github.io/Reefwright/ui/`. If it cannot be
+reached, the device falls back to a minimal page stored on board, with the essential commands.
+
+## Tests
+
+`test/run.sh` checks the dosing rules on a computer (`CXX` picks the compiler, `ARDUINOJSON` the library folder). `sim/test.sh` builds the **actual firmware** for Linux and runs it in a
+simulated house, measuring the millilitres that really reach the tank: power cuts in the middle of a dose, router and broker
+failures, clock jumps, blocked pumps, forged messages, accelerated weeks of random faults. It needs Linux and a
+toolchain folder, `~/.cache/reefwright-tools` or `REEFWRIGHT_TOOLS`, with: `cxx` (a wrapper around `zig c++`), `data/` and `user/`
+(the arduino-cli data and sketchbook folders).
+
+## Limits you must know
+
+- **A shorted motor driver cannot be stopped by software.** You get an alert, but the pump runs until power is removed. Keep
+  in each bottle only what the tank could survive, and the tube outlet above the water to avoid siphoning.
+- The day changes at midnight of the configured time zone, Italy by default: set `TZ_RULE` elsewhere.
+- A wrong time received at power-on cannot be detected and can allow a second dose.
+- Suggested doses and spacing are cautious indications, not a substitute for the product label and your own tests.
+
+| Folder | Content |
+|---|---|
+| `doser/`, `probes/` | firmware of the doser and of the probes |
+| `node/` | shared base: Wi-Fi, setup portal, updates, alerts, history, links between devices |
+| `ui/`, `demo/` | full interfaces and their demo |
+| `sim/`, `test/` | simulated house and rule tests |

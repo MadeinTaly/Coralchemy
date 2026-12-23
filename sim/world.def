@@ -1,0 +1,60 @@
+# Mondo condiviso fra processi e prove: nome, quantità, valore iniziale. Tutti double, in quest'ordine, nel file world.bin.
+# tempo: v in microsecondi virtuali; mode 0 = tempo reale moltiplicato per speed, 1 = a passi (un solo nodo)
+mode 1 0
+speed 1 20
+vbase 1 1000000
+rbase 1 0
+v 1 1000000
+epoch0 1 1800000000
+seed 1 1
+# rete
+router_up 1 1
+router_ch 1 6
+inet_up 1 1
+broker_up 1 1
+notify_up 1 1
+ntp_off 1 0
+radio_loss 1 0
+radio_dup 1 0
+radio_delay 1 0
+# nodi: 0 doser, 1 probes, 2 lamp
+power 4 1
+alive 4 0
+boots 4 0
+reason 4 1
+bootv 4 0
+clkoff 4 0
+loopat 4 0
+conn 4 0
+chan 4 1
+guests 4 0
+nvs_fail 4 0
+button 4 0
+crash_nvs 4 0
+image 4 0
+tx 4 0
+rx 4 0
+# pompe; fault: 0 buona, 1 scollegata, 2 bloccata, 3 driver in corto (gira sempre); out: 1 = tubo nel misurino
+pin 8 0
+last 8 0
+fault 8 0
+rate 8 4000
+air 8 0
+bottle 8 500000
+tank 8 0
+cup 8 0
+out 8 0
+segul 8 0
+segv 8 0
+# probes; bag: 0 = elettrodo in vasca, altrimenti pH della busta
+ph 1 8.1
+ph_day 1 0.13
+temp 1 25.4
+temp_day 1 0.45
+bag 1 0
+v7 1 1.5
+v4 1 2.03244
+ntc_open 1 0
+ads_dead 1 0
+ina_dead 3 0
+lock 1 0

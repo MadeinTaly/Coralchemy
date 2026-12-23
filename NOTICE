@@ -1,0 +1,22 @@
+Reefwright
+Copyright (c) 2026 MadeinTaly
+https://github.com/MadeinTaly/Reefwright
+
+This program is free software: you can redistribute it and/or modify it under the terms of the
+GNU Affero General Public License, version 3, as published by the Free Software Foundation.
+It is distributed WITHOUT ANY WARRANTY. See the LICENSE file for details.
+
+Additional term under section 7(b) of the GNU AGPL version 3: modified and unmodified versions must
+preserve this author attribution, both in the source and in the legal notices shown by the user
+interface, where present:
+
+    Based on Reefwright by MadeinTaly, AGPL-3.0 - https://github.com/MadeinTaly/Reefwright
+
+Third-party material is not covered by the copyright above and keeps its own license:
+
+- Forum and Alegreya Sans fonts: SIL Open Font License 1.1 (ui/fonts/OFL.txt)
+- three.js: MIT License (ui/vendor/LICENSE-three)
+
+The Wi-Fi portal, retained history and update logic derive from Heliarch by the same author.
+
+Product names belong to their owners. Reefwright is not affiliated with any of them.
