@@ -3,7 +3,7 @@
 import glob, os, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 SIM = os.path.dirname(os.path.abspath(__file__)); P = os.path.dirname(SIM)
-T = os.environ.get('REEFWRIGHT_TOOLS', os.path.expanduser('~/.cache/reefwright-tools')); OUT = os.environ.get('SIM_OUT', os.path.expanduser('~/.cache/reefwright-sim'))
+T = os.environ.get('CORALCHEMY_TOOLS', os.path.expanduser('~/.cache/coralchemy-tools')); OUT = os.environ.get('SIM_OUT', os.path.expanduser('~/.cache/coralchemy-sim'))
 ESP = sorted(glob.glob(T + '/data/packages/esp32/hardware/esp32/*'))[-1]; IDF = sorted(glob.glob(T + '/data/packages/esp32/tools/esp32c3-libs/*'))[-1]
 # 32 bit come l'ESP: long, puntatori e strutture salvate hanno le stesse misure.
 ARCH = ['-target', 'x86-linux-musl']
@@ -52,7 +52,7 @@ def main():
     jobs = [(o + r.replace('/', '_') + '.o', f'{OUT}/core/{r}.cpp', FLAGS + (['-Dbind=sim_bind'] if r == 'NetworkServer' else []), shim) for r in REAL]
     c = ['-x', 'c', *ARCH, '-O1', '-w', '-I' + SIM + '/shim/c', '-I' + OUT + '/core', '-I' + OUT + '/inc']
     jobs += [(o + 'noniso.o', OUT + '/core/stdlib_noniso.c', c, []), (o + 'cdecode.o', OUT + '/inc/libb64/cdecode.c', c, []), (o + 'cencode.o', OUT + '/inc/libb64/cencode.c', c, [])]
-    jobs += [(o + 'sim.o', SIM + '/shim/sim.cpp', FLAGS, shim), (o + 'nodo.o', P + '/node/src/reefwright.cpp', FLAGS, shim + nodo)]
+    jobs += [(o + 'sim.o', SIM + '/shim/sim.cpp', FLAGS, shim), (o + 'nodo.o', P + '/node/src/coralchemy.cpp', FLAGS, shim + nodo)]
     common = [j[0] for j in jobs]
     jobs += [(o + 'lamp.o', SIM + '/lamp.cpp', FLAGS, shim + nodo)] + [(o + n + '.o', f'{OUT}/{n}.d/main.cpp', FLAGS, shim + nodo + [f'{OUT}/{n}.d/*']) for n in ('doser', 'probes')]
     with ThreadPoolExecutor(4) as ex:

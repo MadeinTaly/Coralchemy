@@ -51,7 +51,7 @@ const KINDS = ['Altro', 'Nitrato', 'Fosfato', 'Nitrato e fosfato', 'Carbonio (et
 const HTML = `
 <header class="sea" id="sea"><div class="in"><div class="top"><span class="n">Dosatore</span><p id="st" role="status"></p></div><h1 id="hl"></h1><p id="sub"></p><div id="rd"></div></div><div id="p"></div></header>
 <main><p class="msg" id="msg" role="alert"></p><button class="b ghost" id="add">Aggiungi una pompa</button><form id="lf" novalidate><label>Litri netti della vasca<input id="lt" type="text" inputmode="decimal"></label><button class="b" data-cmd>Salva</button></form><section id="tw" hidden><h2>Test dell'acqua</h2><div id="tg"></div></section><h2 id="nt" hidden>Altri dispositivi</h2><nav id="nd" aria-labelledby="nt"></nav>
-<details id="lgd"><summary>Registro</summary><pre id="log"></pre></details><p><a href="/wifi">WiFi e interfaccia</a> · <a href="/mini">Pagina minima</a> · <span class="m" id="fw"></span></p><p class="m">Reefwright di MadeinTaly, AGPL-3.0. <a href="https://github.com/MadeinTaly/Reefwright">Codice sorgente</a></p></main>
+<details id="lgd"><summary>Registro</summary><pre id="log"></pre></details><p><a href="/wifi">WiFi e interfaccia</a> · <a href="/mini">Pagina minima</a> · <span class="m" id="fw"></span></p><p class="m">Coralchemy di MadeinTaly, AGPL-3.0. <a href="https://github.com/MadeinTaly/Coralchemy">Codice sorgente</a></p></main>
 <div class="halt"><button class="b red" data-halt>Ferma le pompe</button></div>
 <dialog class="sheet" id="dlg" aria-labelledby="dn"><div class="hd"><div><h2 id="dn"></h2><button class="b" data-close>Chiudi</button></div><p class="msg" id="om" hidden></p><p class="msg" id="dmsg" role="alert"></p></div><div class="bd"><p id="dw" class="m"></p><button class="b wide" id="clear">Guasto risolto</button><button class="b pr wide" id="reon">Riaccendi il programma</button>
 <div id="gd"><ol class="st" id="gs"></ol><p id="gt"></p></div>
@@ -93,12 +93,12 @@ function ask(j) {
 }
 function say(t, ok) { const m = $('#td').open ? $('#tmsg') : dlg.open ? $('#dmsg') : $('#msg'); m.className = 'msg' + (ok ? ' ok' : ''); m.textContent = t; }
 // Arresto immediato sulla porta dedicata, poi quello normale per aggiornare la pagina.
-const fast = () => { fetch(`http://${location.hostname}:81/stop`, { method: 'POST', headers: { 'X-Reefwright': '1' } }).catch(() => {}); };
+const fast = () => { fetch(`http://${location.hostname}:81/stop`, { method: 'POST', headers: { 'X-Coralchemy': '1' } }).catch(() => {}); };
 async function post(u, b = {}, okText = '', lost = 'Dosatore non raggiungibile: comando non confermato') {
   say('');
   try {
     for (;;) {
-      const r = await fetch(u, { method: 'POST', headers: { 'X-Reefwright': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+      const r = await fetch(u, { method: 'POST', headers: { 'X-Coralchemy': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
       const t = await r.text(); let j = {};
       try { j = JSON.parse(t); } catch (e) { /* risposta non JSON: si mostra il testo */ }
       if (r.status == 409 && j.confirm > (b.confirm || 0)) { if (!await ask(j)) return false; b.confirm = j.confirm; continue; }

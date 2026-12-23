@@ -12,7 +12,7 @@ static void weekPost(const char *path, const std::string &body) {
   struct sockaddr_in a = {}; a.sin_family = AF_INET; a.sin_port = htons(80); a.sin_addr.s_addr = inet_addr(nodeIp(0));
   weekFd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
   if (connect(weekFd, (sockaddr *)&a, sizeof a)) { close(weekFd); weekFd = -1; return; }
-  const std::string r = std::string("POST ") + path + " HTTP/1.1\r\nHost: x\r\nX-Reefwright: 1\r\nAuthorization: Basic YWRtaW46cHJvdmEtc2lt\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body;
+  const std::string r = std::string("POST ") + path + " HTTP/1.1\r\nHost: x\r\nX-Coralchemy: 1\r\nAuthorization: Basic YWRtaW46cHJvdmEtc2lt\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body;
   send(weekFd, r.data(), r.size(), 0);
 }
 void simScript() {

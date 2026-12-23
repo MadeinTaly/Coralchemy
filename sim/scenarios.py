@@ -69,7 +69,7 @@ def storico(c, i=0): return sum(map(sum, c.http('doser', f'/api/history?pump={i}
 def broker(nuova):
     c = nuova(speed=40).accendi('doser'); c.pronto(); c.programma(0, on=False); c.programma(1, on=False)
     c.vero('dose', c.dose(0, 1)[0] == 200); c.ferma(); c.passa(75); c.circa('storico', storico(c), 1, .01)
-    c.aspetta('copia sul broker', 60, lambda: os.path.getsize(c.dir + '/broker.reefwright_doser_history') >= 8)
+    c.aspetta('copia sul broker', 60, lambda: os.path.getsize(c.dir + '/broker.coralchemy_doser_history') >= 8)
     c.corrente('doser', 0); c.corrente('doser', 1); c.pronto(); c.aspetta('storico ripreso', 60, lambda: abs(storico(c) - 1) < .01)
     c.passa(70); c.w.broker_up = 0; c.passa(5); c.dose(0, .5); c.ferma(); c.circa('storico col broker giù', storico(c), 1.5, .01)
     c.w.broker_up = 1; c.passa(60); c.corrente('doser', 0)
@@ -184,7 +184,7 @@ def tasto(nuova):
     c.vero('non riparte', not c.w.pin[0] and not p['running']); c.vero(f'conto mai sotto il vero {p["counted"]}', c.vasca() - .02 <= p['counted'] < 1); c.note.append(f'ml veri {c.vasca():.2f} su 3')
 
 def arresto(origine=None, intestazione=True):
-    s = socket.create_connection((IP['doser'], 81), 5); s.sendall(('POST /stop HTTP/1.1\r\nHost: ' + IP['doser'] + ':81\r\n' + ('X-Reefwright: 1\r\n' if intestazione else '') + (f'Origin: {origine}\r\n' if origine else '') + '\r\n').encode()); r = s.recv(400).decode(); s.close(); return r
+    s = socket.create_connection((IP['doser'], 81), 5); s.sendall(('POST /stop HTTP/1.1\r\nHost: ' + IP['doser'] + ':81\r\n' + ('X-Coralchemy: 1\r\n' if intestazione else '') + (f'Origin: {origine}\r\n' if origine else '') + '\r\n').encode()); r = s.recv(400).decode(); s.close(); return r
 @prova
 def ferma_rapida(nuova):
     # "Ferma" con sei client lenti sul server delle pagine; altri siti e richieste senza intestazione non fermano nulla.
@@ -282,7 +282,7 @@ def probes(nuova):
 def pagine(nuova):
     """Le pagine vere, caricate da fuori, in un browser vero: doser e probes si mostrano a vicenda e i comandi arrivano alla pompa."""
     c = nuova(speed=4).accendi('doser', 'probes', 'lamp'); c.pronto(); c.pronto('probes'); c.passa(25)
-    T = os.path.expanduser('~/.cache/reefwright-tools'); L = T + '/libs'; m = [os.path.join(d, f) for d, _, fs in os.walk(os.path.expanduser('~/.cache/ms-playwright')) for f in fs if f == 'chrome-headless-shell']
+    T = os.path.expanduser('~/.cache/coralchemy-tools'); L = T + '/libs'; m = [os.path.join(d, f) for d, _, fs in os.walk(os.path.expanduser('~/.cache/ms-playwright')) for f in fs if f == 'chrome-headless-shell']
     if not m: c.note.append('saltata: manca Chromium'); return
     e = {**os.environ, 'H': m[0], 'LD_LIBRARY_PATH': L + '/usr/lib/x86_64-linux-gnu', 'XDG_DATA_HOME': L + '/usr/share', 'FONTCONFIG_PATH': L + '/etc/fonts', 'PW': T + '/js/node_modules/playwright-core', 'FOTO': c.dir}
     r = subprocess.run(['node', SIM + '/pages.cjs'], env=e, capture_output=True, text=True, timeout=120); c.note.append(' | '.join(r.stdout.strip().splitlines()))

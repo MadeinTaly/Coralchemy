@@ -1,5 +1,5 @@
 // Dosatore a pompe peristaltiche. WiFi, pagine, aggiornamento, avvisi, copie MQTT e ESP-NOW stanno nella libreria node.
-#include <reefwright.h>
+#include <coralchemy.h>
 #include <Wire.h>
 #include <esp_timer.h>
 #include "secrets.h"
@@ -87,8 +87,8 @@ uint32_t histSeq = 0;
 Series<6, 432> sens;  // letture degli altri nodi: ogni 10 minuti, 3 giorni
 void dosePublish();
 void sensPublish();
-Store doseCopy = {"reefwright/doser/history", sizeof hist, [](uint8_t *d, int n) { return n % (int)sizeof(HistRow) ? 0 : histMerge(hist, HISTN, histSeq, (HistRow *)d, n / sizeof(HistRow)); }, dosePublish};
-Store sensCopy = {"reefwright/doser/sensors", sens.HEAD + (int)sizeof sens.row, [](uint8_t *d, int n) { return sens.merge(d, n); }, sensPublish};
+Store doseCopy = {"coralchemy/doser/history", sizeof hist, [](uint8_t *d, int n) { return n % (int)sizeof(HistRow) ? 0 : histMerge(hist, HISTN, histSeq, (HistRow *)d, n / sizeof(HistRow)); }, dosePublish};
+Store sensCopy = {"coralchemy/doser/sensors", sens.HEAD + (int)sizeof sens.row, [](uint8_t *d, int n) { return sens.merge(d, n); }, sensPublish};
 void dosePublish() { storePublish(doseCopy, "", 0, hist, HISTN, histSeq); }
 void sensPublish() { storePublish(sensCopy, sens.cols, sens.HEAD, sens.row, sens.CAP, sens.seq); }
 void histAdd(uint32_t at, int p, uint32_t ul, uint8_t kind) {
@@ -146,7 +146,7 @@ esp_timer_handle_t offTimer = nullptr;
 void pumpsOff() { for (int g : PUMP) digitalWrite(g, LOW); }
 void stopPumps() { pumpsOff(); if (!stopNow) { stopAt = millis(); stopNow = true; } }  // da qualunque task; il conto lo chiude il loop
 // Arresto su una porta sua: il server delle pagine serve un client alla volta e uno lento lo farebbe aspettare.
-// Senza password come /api/stop; X-Reefwright e origine uguale all'indirizzo della scheda tengono fuori gli altri siti.
+// Senza password come /api/stop; X-Coralchemy e origine uguale all'indirizzo della scheda tengono fuori gli altri siti.
 void stopTask(void *) {
   NetworkServer srv(81);
   srv.begin();
@@ -162,9 +162,9 @@ void stopTask(void *) {
     String host = field("host"); const String origin = field("origin");
     if (host.lastIndexOf(':') > 0) host = host.substring(0, host.lastIndexOf(':'));
     const bool same = origin == "http://" + host || origin.startsWith("http://" + host + ":");
-    const bool go = h.startsWith("POST /stop ") && field("x-reefwright").length() && (same || !origin.length());
+    const bool go = h.startsWith("POST /stop ") && field("x-coralchemy").length() && (same || !origin.length());
     if (go) stopPumps();
-    c.print(String("HTTP/1.1 ") + (go || h.startsWith("OPTIONS ") ? "204 OK" : "403 No") + (same ? "\r\nAccess-Control-Allow-Origin: " + origin + "\r\nAccess-Control-Allow-Headers: X-Reefwright\r\nAccess-Control-Allow-Methods: POST" : String()) + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+    c.print(String("HTTP/1.1 ") + (go || h.startsWith("OPTIONS ") ? "204 OK" : "403 No") + (same ? "\r\nAccess-Control-Allow-Origin: " + origin + "\r\nAccess-Control-Allow-Headers: X-Coralchemy\r\nAccess-Control-Allow-Methods: POST" : String()) + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
     c.stop();
   }
 }
@@ -595,7 +595,7 @@ void routes() {
     done(startRun(p, 0, CAL_MS, 0, true));
   });
   server.on("/api/stop", HTTP_POST, [] {  // senza password: fermare deve riuscire sempre
-    if (!server.hasHeader("X-Reefwright")) return sendJson(403, "{\"error\":\"manca X-Reefwright\"}");
+    if (!server.hasHeader("X-Coralchemy")) return sendJson(403, "{\"error\":\"manca X-Coralchemy\"}");
     endRun("comando", true);
     apiState();
   });
@@ -657,7 +657,7 @@ void setup() {
   storeAdd(sensCopy);
   nodeListen(LAMP_TOPIC, lampTake);
   NodeConfig c;
-  c.host = "reefwright-doser"; c.title = "Dosatore"; c.ap = "Reefwright Doser"; c.node = "doser"; c.fw = FW; c.password = AP_PASS; c.tz = TZ_RULE; c.mini = PAGE;
+  c.host = "coralchemy-doser"; c.title = "Dosatore"; c.ap = "Coralchemy Doser"; c.node = "doser"; c.fw = FW; c.password = AP_PASS; c.tz = TZ_RULE; c.mini = PAGE;
   c.uiUrl = UI_URL; c.mqttUri = MQTT_URI; c.notifyUrl = NOTIFY_URL;
   c.beforeRestart = [] { endRun("riavvio", true); pumpsOff(); };
   c.busy = [] { return run.active; };

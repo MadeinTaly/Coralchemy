@@ -1,5 +1,5 @@
 // Sonde dell'acquario: pH DFRobot Gravity V2 e NTC su ADS1115. WiFi, pagine, avvisi, storico e messaggi fra nodi stanno in node/.
-#include <reefwright.h>
+#include <coralchemy.h>
 #include <Adafruit_ADS1X15.h>
 #include <Wire.h>
 #include <esp_timer.h>
@@ -25,7 +25,7 @@ static_assert(sizeof(AP_PASS) >= 9, "AP_PASS in secrets.h: almeno 8 caratteri");
 
 #define FW "1.0.0"
 #ifndef HOST
-#define HOST "reefwright-probes"  // si può cambiare in secrets.h
+#define HOST "coralchemy-probes"  // si può cambiare in secrets.h
 #endif
 const int SDA_PIN = 8, SCL_PIN = 9, ADS_ADDR = 0x48;
 const int WIN = 30;                          // secondi di finestra per l'oscillazione
@@ -48,7 +48,7 @@ typedef Series<4, 432> Hist;                 // un campione ogni 10 minuti, 3 gi
 Hist hist;
 int histMerge(uint8_t *d, int n) { return hist.merge(d, n); }
 void histPublish();
-Store histCopy = {"reefwright/probes/history", Hist::HEAD + Hist::CAP * (int)sizeof(Hist::Row), histMerge, histPublish};
+Store histCopy = {"coralchemy/probes/history", Hist::HEAD + Hist::CAP * (int)sizeof(Hist::Row), histMerge, histPublish};
 void histPublish() { storePublish(histCopy, hist.cols, Hist::HEAD, hist.row, Hist::CAP, hist.seq); }
 
 String num(float x, int d) { return isnan(x) ? String("null") : String(x, d); }
@@ -318,8 +318,8 @@ void setup() {
   storeAdd(histCopy);
 
   NodeConfig c;
-  c.host = HOST; c.title = "Sonde"; c.ap = "Reefwright Probes"; c.fw = FW; c.node = "probes"; c.password = AP_PASS; c.tz = TZ_RULE; c.mini = PAGE;
-  c.altUser = "ota"; c.updateNoHeader = true;  // curl -u ota:<password> -F f=@probes.ino.bin http://reefwright-probes.local/update
+  c.host = HOST; c.title = "Sonde"; c.ap = "Coralchemy Probes"; c.fw = FW; c.node = "probes"; c.password = AP_PASS; c.tz = TZ_RULE; c.mini = PAGE;
+  c.altUser = "ota"; c.updateNoHeader = true;  // curl -u ota:<password> -F f=@probes.ino.bin http://coralchemy-probes.local/update
   c.uiFile = "probes.js"; c.uiReady = "PROBES_READY"; c.uiUrl = UI_URL; c.mqttUri = MQTT_URI; c.notifyUrl = NOTIFY_URL;
   c.ssid = WIFI_SSID; c.pass = WIFI_PASSWORD;
   c.txPower = WIFI_POWER_19_5dBm;  // antenna PCB debole: senza non si associa

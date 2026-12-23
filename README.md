@@ -1,13 +1,13 @@
-![Reefwright: two dosing pumps in the web interface](docs/cover.png)
+![Coralchemy: two dosing pumps in the web interface](docs/cover.png)
 
-# Reefwright
+# Coralchemy
 
 **Created by [MadeinTaly](https://github.com/MadeinTaly)** · Copyright © 2026 MadeinTaly · [AGPL-3.0](LICENSE)
 
 Dosing pumps and pH/temperature probes for reef aquariums, on ESP32-C3. Each device works on its own; together they share
 their state over ESP-NOW and Wi-Fi at the same time.
 
-**[Try the demo](https://madeintaly.github.io/Reefwright/)**: the real interfaces with simulated data, faults included.
+**[Try the demo](https://madeintaly.github.io/Coralchemy/)**: the real interfaces with simulated data, faults included.
 Interface, code comments and messages are in Italian.
 
 > **Status: not yet proven on hardware.** Everything below has been tested in simulation only. Do the first runs with water
@@ -60,7 +60,7 @@ arduino-cli compile --library node --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc,Part
 Tested with the `esp32:esp32` 4.0.0 core and ArduinoJson 7.4.3; the probes also need Adafruit ADS1X15. Without a known
 network the device opens its own access point with a setup page. New firmware reverts by itself if Wi-Fi does not hold.
 
-`/` loads the full interface from `UI_URL`, for example `https://madeintaly.github.io/Reefwright/ui/`. If it cannot be
+`/` loads the full interface from `UI_URL`, for example `https://madeintaly.github.io/Coralchemy/ui/`. If it cannot be
 reached, the device falls back to a minimal page stored on board, with the essential commands.
 
 ## Tests
@@ -68,7 +68,7 @@ reached, the device falls back to a minimal page stored on board, with the essen
 `test/run.sh` checks the dosing rules on a computer (`CXX` picks the compiler, `ARDUINOJSON` the library folder). `sim/test.sh` builds the **actual firmware** for Linux and runs it in a
 simulated house, measuring the millilitres that really reach the tank: power cuts in the middle of a dose, router and broker
 failures, clock jumps, blocked pumps, forged messages, accelerated weeks of random faults. It needs Linux and a
-toolchain folder, `~/.cache/reefwright-tools` or `REEFWRIGHT_TOOLS`, with: `cxx` (a wrapper around `zig c++`), `data/` and `user/`
+toolchain folder, `~/.cache/coralchemy-tools` or `CORALCHEMY_TOOLS`, with: `cxx` (a wrapper around `zig c++`), `data/` and `user/`
 (the arduino-cli data and sketchbook folders).
 
 ## Limits you must know

@@ -1,4 +1,4 @@
-#include "reefwright.h"
+#include "coralchemy.h"
 #include <DNSServer.h>
 #include <ESPmDNS.h>
 #include <HTTPClient.h>
@@ -98,7 +98,7 @@ static bool passwordOk() {
 }
 bool allowed(bool header) {
   // L'intestazione propria impedisce a un altro sito di mandare comandi dal browser.
-  if (header && !server.hasHeader("X-Reefwright")) { sendJson(403, "{\"error\":\"manca X-Reefwright\"}"); return false; }
+  if (header && !server.hasHeader("X-Coralchemy")) { sendJson(403, "{\"error\":\"manca X-Coralchemy\"}"); return false; }
   if (passwordOk()) return true;
   server.requestAuthentication();
   return false;
@@ -334,7 +334,7 @@ static void wifiPage() {
     "input,button{width:100%;padding:.7rem;margin:.3rem 0 1rem;font:inherit;box-sizing:border-box;border-radius:.8rem;border:1px solid #2f3d7c;background:#141f4d;color:inherit}button{background:#f2a541;color:#0a1230}</style>"
     "<h1>" + String(cfg.title) + "</h1><form><label>Rete WiFi<input name=s list=n required maxlength=32 value=\"" + esc(wSsid) + "\"></label><datalist id=n>" + o +
     "</datalist><label>Password (vuota: resta quella salvata)<input name=p type=password maxlength=64></label><label>Indirizzo dell'interfaccia (vuoto: pagina interna)<input name=ui placeholder='https://.../' value=\"" + esc(uiUrl) + "\"></label><button>Salva e riavvia</button></form><p id=m role=status>Le reti trovate compaiono ricaricando la pagina.</p><p><a href=/mini>Pagina interna</a></p>"
-    "<script>document.forms[0].onsubmit=e=>{e.preventDefault();fetch('/wifi',{method:'POST',headers:{'X-Reefwright':'1'},body:new URLSearchParams(new FormData(e.target))}).then(async r=>{const t=await r.text();try{m.textContent=JSON.parse(t).error}catch(_){m.textContent=t}}).catch(()=>m.textContent='Non riuscito')}</script></html>");
+    "<script>document.forms[0].onsubmit=e=>{e.preventDefault();fetch('/wifi',{method:'POST',headers:{'X-Coralchemy':'1'},body:new URLSearchParams(new FormData(e.target))}).then(async r=>{const t=await r.text();try{m.textContent=JSON.parse(t).error}catch(_){m.textContent=t}}).catch(()=>m.textContent='Non riuscito')}</script></html>");
 }
 static void wifiSave() {
   if (!allowed()) return;
@@ -431,7 +431,7 @@ static void updateChunk() {
   HTTPUpload &u = server.upload();
   if (u.status == UPLOAD_FILE_START) {
     updated = false;
-    upOk = (cfg.updateNoHeader || server.hasHeader("X-Reefwright")) && passwordOk();
+    upOk = (cfg.updateNoHeader || server.hasHeader("X-Coralchemy")) && passwordOk();
     if (!upOk) return;
     requestLimit();
     if (cfg.beforeRestart) cfg.beforeRestart();
@@ -446,7 +446,7 @@ static void updateChunk() {
 
 static void go(const char *to) { server.sendHeader("Location", to); server.send(302); }
 static void routes() {
-  static const char *H[] = {"X-Reefwright"};
+  static const char *H[] = {"X-Coralchemy"};
   server.collectHeaders(H, 1);
   server.on("/", HTTP_GET, [] {
     if (onPortal()) return go("/wifi");

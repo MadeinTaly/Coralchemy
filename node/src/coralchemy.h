@@ -1,7 +1,7 @@
 // Base comune delle ESP dell'acquario: WiFi con portale, pagine, aggiornamento, log, avvisi, copie MQTT, ESP-NOW.
 //
 //   NodeConfig c;
-//   c.host = "reefwright-doser"; c.title = "Dosatore"; c.ap = "Reefwright Doser"; c.fw = "0.2.0"; c.password = AP_PASS; c.mini = PAGE;
+//   c.host = "coralchemy-doser"; c.title = "Dosatore"; c.ap = "Coralchemy Doser"; c.fw = "0.2.0"; c.password = AP_PASS; c.mini = PAGE;
 //   setup():  prima le uscite in sicurezza, poi server.on(...) e storeAdd(...), per ultimo nodeBegin(c);
 //   loop():   nodeLoop(); poi il lavoro del nodo.
 //
@@ -20,12 +20,12 @@
 #include "ring.h"
 
 struct NodeConfig {
-  const char *host = "reefwright-node", *title = "Nodo", *fw = "0";  // title: nome mostrato, massimo 19 byte
-  const char *ap = "Reefwright";      // rete del portale
+  const char *host = "coralchemy-node", *title = "Nodo", *fw = "0";  // title: nome mostrato, massimo 19 byte
+  const char *ap = "Coralchemy";      // rete del portale
   const char *node = "node";         // nome nei messaggi fra nodi, massimo 13 byte, unico
   const char *password = "";         // portale e comandi (utente admin), almeno 8 caratteri
   const char *altUser = nullptr;     // secondo nome utente accettato
-  bool updateNoHeader = false;       // /update anche senza X-Reefwright, per chi aggiorna già con curl
+  bool updateNoHeader = false;       // /update anche senza X-Coralchemy, per chi aggiorna già con curl
   const char *mini = "";             // pagina minima (PROGMEM)
   const char *uiFile = "doser.js", *uiReady = "DOSER_READY";  // file dell'interfaccia e variabile che segnala il primo disegno
   const char *uiUrl = "", *mqttUri = "", *notifyUrl = "";   // vuoto = spento; l'indirizzo dell'interfaccia salvato da /wifi vince
@@ -58,7 +58,7 @@ struct tm localNow();
 void sendJson(int code, const String &s);
 void sendJson(int code, const JsonDocument &d);
 void bad(const char *msg);
-bool allowed(bool header = true);  // password (o rete del portale) e X-Reefwright; se false ha già risposto
+bool allowed(bool header = true);  // password (o rete del portale) e X-Coralchemy; se false ha già risposto
 bool body(JsonDocument &d);        // allowed + JSON oggetto; se false ha già risposto
 // Popup imposto dal firmware: risponde 409 {confirm, question, action, serious} e restituisce false finché non arriva "confirm" pari
 // al passo, per la stessa identica domanda, entro 2 minuti da quando è stata posta. Saltare la domanda non si può.
