@@ -1,6 +1,6 @@
 // Barra della demo: simula guasti e situazioni. Nessun dispositivo vero.
 {
-  const B = { doser: [['fault', 'Pompa bloccata'], ['leak', 'Pompa gira da sola'], ['link', 'Sonde spente'], ['off', 'Dosatore irraggiungibile']], probes: [['wait', 'Salta 30 secondi'], ['al', 'pH basso'], ['old', 'Sonda vecchia'], ['ko', 'Sonde staccate'], ['off', 'Irraggiungibile']] };
+  const B = { doser: [['dose', 'Fai una dose'], ['fault', 'Pompa bloccata'], ['leak', 'Pompa gira da sola'], ['link', 'Sonde spente'], ['off', 'Dosatore irraggiungibile']], probes: [['wait', 'Salta 30 secondi'], ['al', 'pH basso'], ['old', 'Sonda vecchia'], ['ko', 'Sonde staccate'], ['off', 'Irraggiungibile']] };
   const qui = document.currentScript.dataset.demo, altra = qui == 'doser' ? 'probes' : 'doser', b = document.createElement('div');
   b.id = 'sim'; b.style.cssText = 'position:relative;background:#0a1230;color:#d5e0ff;padding:.5rem 1rem;display:flex;flex-wrap:wrap;gap:.4rem .6rem;align-items:center;justify-content:center;font-size:.9rem'; b.append('Demo con dati simulati');
   for (const [id, t] of B[qui]) { const x = document.createElement('button'); x.id = 'sim-' + id; x.textContent = t; x.style.cssText = 'background:#202e69;color:#fff;border:1px solid #6070b0;border-radius:.6rem;padding:.35rem .7rem'; x.onclick = () => SIM(id, x); b.append(x); }

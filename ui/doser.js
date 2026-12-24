@@ -9,7 +9,7 @@ const CSS = `
 :root{color-scheme:dark;--bg:#050b1e;--sf:#0c1530;--soft:#18244a;--ink:#f3ecdd;--mut:#9fabd0;--acc:#f2a541;--on:#0a1230;--bd:#22305c;--bad:#ff8a7d;--warn:#f7c26b}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:1.02rem/1.45 "Alegreya Sans","Segoe UI",sans-serif;font-feature-settings:"lnum";overflow-x:clip}
-h1,h2,.n{font-family:Forum,Georgia,serif;font-weight:400;line-height:1.08;margin:0}h2{font-size:1.9rem;overflow-wrap:anywhere}h3{font-size:1.15rem;margin:1.7rem 0 .4rem}p{margin:.35rem 0}a{color:var(--acc)}
+h1,h2,.n{font-family:Forum,Georgia,serif;font-weight:400;line-height:1.08;margin:0}h2{font-size:1.9rem;overflow-wrap:anywhere}h3{font-size:1.15rem;margin:1.7rem 0 .4rem}h4{font-size:1rem;margin:.9rem 0 .2rem}p{margin:.35rem 0;text-wrap:pretty}a{color:var(--acc)}
 button,input,select{font:inherit;color:inherit}button{cursor:pointer;-webkit-tap-highlight-color:transparent}button:disabled{opacity:.45;cursor:default}:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
 .sea{position:relative;padding:calc(1.1rem + env(safe-area-inset-top)) 0 1.5rem;background:radial-gradient(90% 32rem at 50% 0,#0e2150,#050b1e00)}.sea.ko{background:radial-gradient(90% 32rem at 50% 0,#5a1420,#050b1e00)}.in{max-width:70rem;margin:auto;padding:0 1.25rem}
 .top{display:flex;justify-content:space-between;align-items:center;gap:1rem;min-height:2.75rem}.top .n{font-size:1.35rem;letter-spacing:.01em}#st{text-align:right;color:var(--mut);font-size:.95rem;font-variant-numeric:tabular-nums}
@@ -21,9 +21,15 @@ main{max-width:72rem;margin:auto;padding:0 1.25rem calc(5.5rem + env(safe-area-i
 @media(min-width:1000px){.sea.duo{display:grid;grid-template-columns:minmax(20rem,27rem) minmax(0,1fr);gap:0 3rem;align-items:center;max-width:84rem;margin:auto;padding-inline:2rem;min-height:calc(100vh - 6rem)}.duo .in{margin:0;padding:0;align-self:start}.duo #p{width:min(100%,(100vh - 15rem)*1.19*var(--k));margin:.5rem auto 0}.duo #rd{flex-direction:column;margin-top:2.2rem;gap:1.6rem}.duo .rd{flex:none;width:100%}.duo .rd svg{height:3.2rem}.duo h1{font-size:3.4rem;margin-top:3rem}.duo .top{flex-wrap:wrap}}
 .u,.sheet{--l:#2fbf86}[data-c="1"]{--l:#ff9a3d}[data-c="2"]{--l:#4a9bff}[data-c="3"]{--l:#b57bf0}[data-c="4"]{--l:#d9c02e}[data-c="5"]{--l:#ff6b9d}[data-c="6"]{--l:#27c4d3}[data-c="7"]{--l:#d18f5f}
 .u{position:relative;display:flex;flex-direction:column;align-items:center;padding:0 0 1.4rem;text-align:center;background:none;border:0;border-radius:24px}.u::before{content:"";width:100%;padding-top:var(--h)}.u::after{content:"";position:absolute;inset:auto 22% .5rem;height:2px;border-radius:2px;background:var(--l);opacity:0;transition:opacity .2s}@media(hover:hover){.u:hover::after{opacity:1}}.u:focus-visible{outline-offset:-6px}
-.u>span{padding-inline:.4rem}.u .n{font-size:clamp(1.35rem,4.6vw,1.85rem);margin:.7rem 0 .2rem;overflow-wrap:anywhere}.u .v b,.u .v span{display:block}.u .v b{font-size:1.25rem;line-height:1.25}.u .v span,.u .w,.u .t{color:var(--mut);font-size:.96rem;line-height:1.4}.u .v{font-variant-numeric:tabular-nums}.u .t.lo{color:var(--warn);font-weight:700}.u.bad .w{color:var(--bad);font-weight:700}.u.off .v b{color:var(--mut)}
+.u>span{padding-inline:.4rem}.u .n{font-size:clamp(1.35rem,4.6vw,1.85rem);margin:.7rem 0 .2rem;overflow-wrap:anywhere}.u .v b,.u .v span{display:block}.u .v b{font-size:1.25rem;line-height:1.25}.u .v span,.u .w,.u .t{color:var(--mut);font-size:.96rem;line-height:1.4}.u .v{font-variant-numeric:tabular-nums}.u .t.lo{color:var(--warn);font-weight:700}.u.bad .w{color:var(--bad);font-weight:700}.u.off .v b{color:var(--mut)}.u.go .w{color:var(--ink);font-weight:700}.u.go .w::before{content:"";display:inline-block;width:.65rem;height:.65rem;margin-right:.45rem;border-radius:50%;background:var(--l);animation:go 1s ease-in-out infinite alternate}@keyframes go{to{opacity:.35;transform:scale(.7)}}
 .u meter{display:none}.flat .u::before{padding-top:1rem}.flat .rw canvas{display:none}.flat .u meter{display:block;width:80%;height:.7rem}
 .b{font-weight:700;min-height:3rem;padding:.45rem 1.15rem;border:1px solid var(--bd);border-radius:.9rem;background:var(--soft);color:var(--ink)}.pr{background:var(--acc);color:var(--on);border-color:transparent}.red{background:#c8372b;color:#fff;border-color:transparent}.ghost{background:none;border-style:dashed;width:100%;max-width:30rem;display:block;margin:1.4rem auto 1.8rem}.wide{width:100%;margin-top:.7rem}
+@media(min-width:1100px){#dlg::backdrop{background:none}body:has(#dlg[open]) .sea{padding-right:29.5rem;max-width:none}body:has(#dlg[open]) .duo #rd,body:has(#dlg[open]) main,body:has(#dlg[open])>.halt{visibility:hidden}body:has(#dlg[open]) .sea.duo{grid-template-columns:minmax(14rem,18rem) minmax(0,1fr);gap:0 1.5rem}body:has(#dlg[open]) .duo h1{font-size:2.4rem}#dlg{box-shadow:-20px 0 60px #02061899}}
+.pc{display:flex;gap:1rem;align-items:center;width:100%;text-align:left;padding:.8rem 1rem .8rem .6rem;border:1px solid var(--bd);border-radius:1.2rem;background:linear-gradient(120deg,var(--soft),#0e1a3c)}.pc canvas{flex:none;width:6rem;height:7.8rem}.pc b{display:block;font:400 1.5rem/1.1 Forum,Georgia,serif}.pc small{display:block;color:var(--mut);font-size:.95rem;margin:.3rem 0 .45rem}.pc em{font-style:normal;font-weight:700;color:var(--acc)}
+.fl{display:flex;flex-wrap:wrap;gap:.5rem;margin:.9rem 0 .4rem}.fl button{min-height:2.75rem;padding:.3rem 1rem;border-radius:2rem;border:1px solid var(--bd);background:none;color:var(--mut)}.fl [aria-pressed=true]{background:var(--ink);color:var(--on);border-color:transparent;font-weight:700}
+.pg{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fill,minmax(8.6rem,1fr))}.pg button:active,.cp button:active,.pc:active,.b:active{transform:scale(.97)}.pg button{display:flex;flex-direction:column;align-items:center;text-align:center;padding:.9rem .5rem .8rem;border:1px solid var(--bd);border-radius:1.2rem;background:radial-gradient(circle at 50% 34%,#24346a,var(--soft) 62%);transition:transform .18s,border-color .18s}.pg canvas{width:6.4rem;height:8.4rem}.pg b{margin-top:.5rem;line-height:1.15}.pg small{color:var(--mut);font-size:.86rem;line-height:1.25;margin-top:.2rem}.pg [aria-current=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}@media(hover:hover){.pg button:hover{border-color:var(--acc);transform:translateY(-3px)}}@media(prefers-reduced-motion:reduce){.pg button{transition:none}}
+.cp{display:flex;gap:.55rem;overflow-x:auto;padding:.25rem .2rem .6rem;scrollbar-width:thin}.cp button{flex:none;display:grid;justify-items:center;gap:.25rem;padding:.4rem;min-width:4.6rem;border:2px solid var(--bd);border-radius:1rem;background:var(--soft);font-size:.82rem;line-height:1.15;color:var(--mut)}.cp [aria-checked=true]{border-color:var(--acc);color:var(--ink)}.cp canvas{width:4.2rem;height:5.4rem}.cp .ar canvas{height:2.8rem;border-radius:.6rem}.cp i{width:2.4rem;height:2.4rem;border-radius:50%;border:1px solid #ffffff40;box-shadow:inset -4px -5px 9px #0005,inset 4px 5px 8px #fff7}
+.cr{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin:.6rem 0}.cr label{display:grid;grid-template-columns:1fr;justify-content:stretch;justify-items:center;gap:.35rem;text-align:center;border:0;font-size:.92rem;color:var(--mut);align-content:end}.cr label input[type=color]{width:100%;max-width:none;flex:none;justify-self:stretch;min-width:0;height:3rem;padding:.25rem;border-radius:.9rem}
 .halt{position:fixed;z-index:5;left:0;right:0;bottom:0;padding:.7rem 1rem calc(.7rem + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 45%);text-align:center;pointer-events:none}.halt .b{pointer-events:auto;width:100%;max-width:22rem;box-shadow:0 8px 26px #02061866}.sheet .halt{position:sticky;background:var(--sf);border-top:1px solid var(--bd)}
 .offline #p,.offline #rd,.offline #nd,.offline .bd{filter:grayscale(1)}.offline #rd,.offline .bd,.offline .u>*{opacity:.6}.sea.ko h1{max-width:28ch}
 #tw h2{font-size:1.5rem;margin:1.8rem auto .6rem;max-width:42rem}#tg{display:grid;gap:0 2rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));max-width:42rem;margin:auto}.tk1{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;width:100%;padding:.75rem 0;text-align:left;background:none;border:0;border-top:1px solid var(--bd)}.tk1 b{font:400 1.6rem/1.1 Forum,Georgia,serif;font-variant-numeric:tabular-nums;white-space:nowrap}.tk1 small{display:block;color:var(--mut);font-size:.92rem}.tk1.due small{color:var(--warn)}
@@ -33,7 +39,7 @@ main{max-width:72rem;margin:auto;padding:0 1.25rem calc(5.5rem + env(safe-area-i
 .msg:empty{display:none}.msg{color:var(--bad);font-weight:700}.msg.ok{color:#7fdcae}.warn{color:var(--warn);font-weight:700}#msg{max-width:42rem;margin:0 auto .8rem;padding:.7rem 1rem;background:var(--sf);border-radius:1rem}
 dialog{color:var(--ink);background:var(--sf);border:0;padding:0}dialog::backdrop{background:#020618a6}
 .sheet{position:fixed;inset:auto 0 0;width:100%;max-width:none;max-height:92dvh;margin:0;overflow:auto;overscroll-behavior:contain;border-radius:28px 28px 0 0}.sheet[open]{animation:up .24s ease-out}@keyframes up{from{transform:translateY(3rem);opacity:0}}
-@media(min-width:800px){.sheet{inset:0 0 0 auto;width:28rem;height:100dvh;max-height:none;border-radius:28px 0 0 28px}#cd{width:min(52rem,92vw)}.sheet[open]{animation-name:side}@keyframes side{from{transform:translateX(3rem);opacity:0}}}
+@media(min-width:800px){.sheet{inset:0 0 0 auto;width:28rem;height:100dvh;max-height:none;border-radius:28px 0 0 28px}#cd,#pk{width:min(52rem,92vw)}.sheet[open]{animation-name:side}@keyframes side{from{transform:translateX(3rem);opacity:0}}}
 .hd{position:sticky;top:0;z-index:2;padding:1.1rem 1.25rem .8rem;background:var(--sf);border-bottom:3px solid var(--l)}.hd>div{display:flex;justify-content:space-between;align-items:center;gap:1rem}.bd{padding:.5rem 1.25rem calc(1.6rem + env(safe-area-inset-bottom))}.m{color:var(--mut)}
 .row{display:flex;gap:.6rem;align-items:center;margin:.6rem 0}.row>input{flex:1}label{display:flex;justify-content:space-between;align-items:center;gap:1rem;min-height:3rem;margin:.35rem 0}label input{width:10rem;flex:none}
 select{max-width:100%}input,select{background:var(--bg);border:1px solid var(--bd);border-radius:.8rem;padding:.5rem .75rem;min-height:3rem;font-size:16px}input[type=checkbox]{appearance:none;position:relative;width:3.2rem;min-height:1.8rem;height:1.8rem;padding:0;border-radius:1rem;background:var(--bd);cursor:pointer;transition:background .2s}input[type=checkbox]::after{content:"";position:absolute;top:.2rem;left:.25rem;width:1.3rem;height:1.3rem;border-radius:50%;background:#fff;transition:transform .2s}input[type=checkbox]:checked{background:var(--acc)}input[type=checkbox]:checked::after{transform:translateX(1.3rem)}
@@ -56,18 +62,19 @@ const HTML = `
 <dialog class="sheet" id="dlg" aria-labelledby="dn"><div class="hd"><div><h2 id="dn"></h2><button class="b" data-close>Chiudi</button></div><p class="msg" id="om" hidden></p><p class="msg" id="dmsg" role="alert"></p></div><div class="bd"><p id="dw" class="m"></p><button class="b wide" id="clear">Guasto risolto</button><button class="b pr wide" id="reon">Riaccendi il programma</button>
 <div id="gd"><ol class="st" id="gs"></ol><p id="gt"></p></div>
 <section data-g=""><h3>Dose manuale</h3><div class="row"><input id="man" type="text" inputmode="decimal" placeholder="ml" aria-label="Millilitri da dosare"><button class="b pr" id="dose">Dosa ora</button></div><p class="m" id="free"></p></section>
-<section data-g="2"><h3>Liquido</h3><label>Cosa dosa<select id="kd" style="width:12.5rem">${KINDS.map((k, i) => `<option value="${i}">${k}</option>`).join('')}</select></label><label>Nome<input id="lq" maxlength="24" autocomplete="off" style="width:12.5rem"></label><label>Massimo in etichetta (ml ogni 100 litri al giorno)<input id="lm" type="text" inputmode="decimal"></label><p class="m">Copialo dal flacone. 0 se non c'è.</p><form id="ef" novalidate hidden><label id="el"><span></span><input id="ev" type="text" inputmode="decimal"></label><button class="b wide" data-cmd>Salva effetto</button></form><div class="row"><button class="b" style="flex:1" id="liq">Ho cambiato liquido</button><button class="b" style="flex:1" id="ren">Correggi nome o etichetta</button></div></section>
+<section data-g="2"><h3>Liquido</h3><button class="pc" id="pp" hidden aria-haspopup="dialog"><canvas id="pv" aria-hidden="true"></canvas><span><b id="pn"></b><small id="pt"></small><em>Scegli dalla vetrina</em></span></button><label>Cosa dosa<select id="kd" style="width:12.5rem">${KINDS.map((k, i) => `<option value="${i}">${k}</option>`).join('')}</select></label><label>Nome<input id="lq" maxlength="24" autocomplete="off" style="width:12.5rem"></label><label>Massimo in etichetta (ml ogni 100 litri al giorno)<input id="lm" type="text" inputmode="decimal"></label><p class="m">Copialo dal flacone. 0 se non c'è.</p><form id="ef" novalidate hidden><label id="el"><span></span><input id="ev" type="text" inputmode="decimal"></label><button class="b wide" data-cmd>Salva effetto</button></form><div class="row"><button class="b" style="flex:1" id="liq">Ho cambiato liquido</button><button class="b" style="flex:1" id="ren">Correggi nome o etichetta</button></div></section>
 <section data-g="2"><h3>Programma</h3><form id="f" novalidate><label id="onl">Attivo<input type="checkbox" name="on"></label><label>Totale in un giorno (ml)<input name="daily" type="text" inputmode="decimal"></label><label>Diviso in quante volte<input name="doses" type="text" inputmode="numeric"></label><label>Prima dose<input name="start" type="time"></label><label>Fino alle<input name="end" type="time"></label><p class="m" id="carb" hidden>Per il carbonio conviene dividere in 4-8 dosi nelle ore di luce. <button class="b" type="button" id="six">Dividi in 6</button></p><label>Blocco di sicurezza (ml in un giorno)<input name="cap" type="text" inputmode="decimal"></label><p id="hint" hidden></p><p id="each" role="status"></p><p class="warn" id="dirty" hidden>Modifiche non salvate</p><button class="b pr wide" data-cmd>Salva programma</button></form></section>
 <section data-g="3"><h3>Tanica</h3><p id="tk" class="m"></p><form id="tf" novalidate><label>Capienza (ml)<input name="size" type="text" inputmode="decimal"></label><label>Restano (ml)<input name="left" type="text" inputmode="decimal"></label><div class="row"><button class="b" style="flex:1" data-cmd>Salva</button><button class="b pr" style="flex:1" type="button" id="full">Ricaricata</button></div></form></section>
 <section data-g=""><h3>Ultimi 30 giorni</h3><div class="lg"><span>Programmate</span><span>Manuali</span></div><p id="hr" role="status"></p><div class="ch" id="ch" tabindex="0" role="group" aria-label="Millilitri al giorno. Frecce per cambiare giorno."></div><div class="ax"><span id="h0"></span><span>Oggi</span></div><details><summary>Tabella</summary><table><thead><tr><th>Giorno<th>Programmate, ml<th>Manuali, ml<tbody id="ht"></table></details></section>
 <section data-g="01"><h3>Taratura</h3><p id="cal" class="m"></p><p class="m" id="how">Metti l'uscita del tubo in un misurino, fai girare la pompa e scrivi quanti ml sono usciti.</p><button class="b wide" id="svc">Fai girare 60 secondi</button><div class="row" id="mr"><input id="meas" type="text" inputmode="decimal" placeholder="ml misurati" aria-label="Millilitri misurati"><button class="b" id="cals">Salva misura</button></div></section>
-<section data-g="" id="as" hidden><h3>Aspetto</h3><form id="af" novalidate><label>Flacone<select id="lb" style="width:12.5rem"></select></label><label>Coperchio<select id="lc" style="width:12.5rem"></select></label><label>Rotore<input id="lr" type="color"></label><label>Liquido<input id="ll" type="color"></label><div class="row"><button class="b" style="flex:1" data-cmd>Salva aspetto</button><button class="b" style="flex:1" type="button" id="l0">Torna a quello di base</button></div></form>
+<section data-g="" id="as" hidden><h3>Aspetto</h3><form id="af" novalidate><input type="hidden" id="lb"><input type="hidden" id="la"><input type="hidden" id="lc"><p class="m">Provalo: le pompe cambiano subito, si salva col pulsante.</p><h4 id="hb">Flacone</h4><div class="cp" id="cb" role="radiogroup" aria-labelledby="hb"></div><div id="aw"><h4 id="ha">Illustrazione</h4><div class="cp" id="ca" role="radiogroup" aria-labelledby="ha"></div></div><h4 id="hc">Coperchio della pompa</h4><div class="cp" id="cc" role="radiogroup" aria-labelledby="hc"></div><div class="cr"><label>Etichetta<input id="li" type="color"></label><label>Liquido<input id="ll" type="color"></label><label>Rotore<input id="lr" type="color"></label></div><label id="gw">Foto dell'etichetta (indirizzo)<input id="lg" type="url" placeholder="https://" autocomplete="off"></label><div class="row"><button class="b pr" style="flex:1" data-cmd>Salva aspetto</button><button class="b" style="flex:1" type="button" id="l0">Aspetto di base</button></div></form>
 <details id="lyd"><summary>YAML di tutte le pompe</summary><p class="m">Cambia solo il disegno, mai le dosi.</p><textarea id="ly" rows="10" spellcheck="false" aria-label="Aspetto in YAML" style="width:100%;box-sizing:border-box;font:.9rem/1.45 monospace;padding:.7rem;border:1px solid var(--bd);border-radius:.8rem;background:var(--soft);color:var(--ink)"></textarea><div class="row"><button class="b" style="flex:1" id="lya">Applica</button><button class="b" style="flex:1" id="lyo">Apri file</button><button class="b" style="flex:1" id="lys">Scarica</button></div><input id="lyf" type="file" accept=".yaml,.yml" hidden></details></section>
 <button class="b wide" id="skip"></button><button class="b wide" id="all">Vedi tutte le impostazioni</button>
 <section data-g="" class="dz"><button class="b" id="reset">Azzera il conteggio del blocco</button><button class="b" id="del">Togli questa pompa</button></section></div><div class="halt"><button class="b red" data-halt>Ferma le pompe</button></div></dialog>
 <dialog class="sheet" id="cd" aria-labelledby="cn"><div class="hd"><div><h2 id="cn"></h2><button class="b" data-close>Chiudi</button></div></div><div class="bd"><p id="cr" role="status"></p><svg id="cs" tabindex="0" role="img" aria-label="Andamento degli ultimi 3 giorni con le dosi. Frecce per scorrere."></svg></div></dialog>
 <dialog class="sheet" id="td" aria-labelledby="tn"><div class="hd"><div><h2 id="tn"></h2><button class="b" data-close>Chiudi</button></div><p class="msg" id="tmsg" role="alert"></p></div><div class="bd"><form id="ta" novalidate><div class="row"><input id="tv" type="text" inputmode="decimal" aria-label="Valore misurato"><button class="b pr" data-cmd>Salva test</button></div></form>
 <div id="ti"></div><svg id="tc" role="img" aria-label="Andamento dei test"></svg><h3>Promemoria</h3><form id="te" novalidate><label>Rifai il test ogni (giorni, 0 = mai)<input id="tq" type="text" inputmode="numeric"></label><button class="b wide" data-cmd>Salva promemoria</button></form><h3>Registro</h3><ul id="tl"></ul></div></dialog>
+<dialog class="sheet" id="pk" aria-labelledby="kn"><div class="hd"><div><h2 id="kn">Che cosa dosi?</h2><button class="b" data-close>Chiudi</button></div></div><div class="bd"><div class="fl" id="kf"></div><div class="pg" id="kg"></div><p class="m">Nomi e marchi sono dei rispettivi proprietari. Illustrazioni originali. I massimi vengono dai produttori: controllali sempre sul flacone.</p></div></dialog>
 <dialog id="ask" aria-labelledby="aq"><h2 id="at"></h2><p id="aq"></p><div class="bs"><button class="b" id="no" autofocus>Annulla</button><button class="b pr" id="yes"></button></div></dialog>`;
 
 const $ = s => document.querySelector(s), FAULT = ['', 'Pompa scollegata: non assorbe corrente', 'Pompa bloccata: assorbe troppa corrente', 'PERICOLO: la pompa può girare da sola. Stacca subito i 12 V e togli il tubo dalla vasca'];
@@ -186,14 +193,52 @@ function testPanel() {
 // ---------- pompe in 3D ----------
 const calm = matchMedia('(prefers-reduced-motion:reduce)'), wideQ = matchMedia('(min-width:800px)');
 let stage = null, LK = null, models = [], dirty3 = true, px = 0, py = 0, tx = 0, ty = 0;
-import((BASE || './') + 'look.js').then(m => { LK = m; lookInit(); return import((BASE || './') + 'pump3d.js'); }).then(m => { stage = m.createStage(); $('#p').style.setProperty('--h', stage.ratio * 100 + '%'); feed(); requestAnimationFrame(frame); return document.fonts.load('700 40px "Alegreya Sans"').then(() => { models.forEach(m => m.text = ''); feed.j = ''; feed(); }); }).catch(e => { console.warn('3D non disponibile', e); $('#p').classList.add('flat'); });
+import((BASE || './') + 'look.js').then(m => { LK = m; lookInit(); return import((BASE || './') + 'pump3d.js'); }).then(m => { stage = m.createStage(() => { dirty3 = true; }); $('#p').style.setProperty('--h', stage.ratio * 100 + '%'); feed(); requestAnimationFrame(frame); return document.fonts.load('700 40px "Alegreya Sans"').then(() => { models.forEach(m => m.text = ''); feed.j = ''; feed(); }); }).catch(e => { console.warn('3D non disponibile', e); $('#p').classList.add('flat'); });
 const perRow = n => !wideQ.matches ? Math.min(n, 2) : n <= 4 ? n : n <= 6 ? 3 : 4;
+let preview = null, shelf = 'Tutti';  // preview: aspetto provato e non ancora salvato, della sola pompa aperta
+const CP = [['#cb', '#lb', 'BOTTLES'], ['#ca', '#la', 'ARTS'], ['#cc', '#lc', 'COVERS']], DYE = { clear: '#f4f5f2', smoke: '#5d564c', purple: '#8f86ea', red: '#e8637a', green: '#4fcfa2', yellow: '#eddb4a' };
+const lookNow = () => LK.look({ name: preview?.name ?? S.pumps[sel].name, look: { bottle: $('#lb').value, art: $('#la').value, ink: $('#li').value, image: $('#lg').value.trim(), cover: $('#lc').value, rotor: $('#lr').value, liquid: $('#ll').value } }, sel);
+const lookClean = () => { preview = null; for (const x of $('#af').querySelectorAll('input')) dirty.delete(x); };
+function lookTry() { preview = { i: sel, name: preview?.name, look: lookNow() }; lookFill(S.pumps[sel]); feed(); }
 function lookInit() {
-  for (const [q, o] of [['#lb', LK.BOTTLES], ['#lc', LK.COVERS]]) $(q).innerHTML = Object.entries(o).map(([k, t]) => `<option value="${k}">${t}</option>`).join('');
-  $('#as').hidden = false;
+  for (const [box, input, set] of CP) {
+    $(box).innerHTML = Object.entries(LK[set]).map(([k, t]) => `<button type="button" role="radio" data-v="${k}"${set == 'ARTS' ? ' class="ar"' : ''}>${set == 'COVERS' ? `<i style="background:${DYE[k]}"></i>` : '<canvas aria-hidden="true"></canvas>'}${t}</button>`).join('');
+    $(box).onclick = e => { const b = e.target.closest('button'); if (b) { $(input).value = b.dataset.v; dirty.add($(input)); lookTry(); } };
+    $(box).onkeydown = e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const B = [...$(box).children], b = B[(B.indexOf(document.activeElement) + d + B.length) % B.length]; b.focus(); b.click(); };
+  }
+  $('#af').addEventListener('input', () => { if (LK) lookTry(); });
+  $('#kf').innerHTML = ['Tutti', ...new Set(LK.PRODUCTS.map(x => x.group))].map(g => `<button data-g="${g}">${g}</button>`).join('');
+  $('#kf').onclick = e => { const b = e.target.closest('button'); if (b) { shelf = b.dataset.g; showcase(); } };
+  $('#kg').onclick = e => { const b = e.target.closest('button'); if (b) pickProduct(LK.PRODUCTS[b.dataset.k]); };
+  $('#pp').onclick = () => { shelf = 'Tutti'; $('#pk').showModal(); $('#pk').scrollTop = 0; showcase(); };
+  $('#as').hidden = $('#pp').hidden = false;
 }
-const lookFill = p => { if (!LK) return; const o = LK.look(p, sel); set($('#lb'), o.bottle); set($('#lc'), o.cover); set($('#lr'), o.rotor); set($('#ll'), o.liquid); };
-const lookSave = async look => { if (await post('/api/look', { pump: sel, look }, 'Aspetto salvato')) { $('#af').querySelectorAll('input,select').forEach(x => dirty.delete(x)); draw(); } };
+function showcase() {
+  const now = $('#lq').value, L = LK.PRODUCTS.map((x, k) => ({ x, k })).filter(q => shelf == 'Tutti' || q.x.group == shelf);
+  for (const b of $('#kf').children) b.setAttribute('aria-pressed', b.dataset.g == shelf);
+  $('#kg').innerHTML = L.map(({ x, k }) => `<button data-k="${k}" aria-current="${x.name == now}"><canvas aria-hidden="true"></canvas><b>${x.name}</b><small>${x.kind == 12 ? 'Tutto in uno' : KINDS[x.kind].split(' (')[0]}</small><small>${x.max ? `massimo ${num(x.max)} ml / 100 l` : 'nessun massimo ufficiale'}</small></button>`).join('') + (shelf == 'Tutti' ? '<button data-k="-1"><canvas aria-hidden="true"></canvas><b>Altro</b><small>Scrivo io nome e tipo</small></button>' : '');
+  [...$('#kg').children].forEach((b, i) => { const x = L[i]?.x || { name: '?' }; LK.flask(b.firstChild, { name: x.name, size: 0, left: 0, level: .72, look: LK.look(x, 2) }); });
+}
+function pickProduct(x) {
+  lookClean(); $('#lq').value = x ? x.name : ''; if (x) { $('#kd').value = x.kind; $('#lm').value = num(x.max); }
+  for (const q of ['#lq', '#kd', '#lm']) dirty.add($(q)); if (x) preview = { i: sel, name: x.name, look: LK.look(x, sel) };
+  $('#pk').close(); draw(); (x ? $('#liq') : $('#lq')).focus();
+}
+let thumbs = '';
+function lookFill(p) {
+  if (!LK) return; const o = preview?.look || LK.look(p, sel), name = preview?.name ?? p.name, x = LK.product(name), same = x && x.name == name;
+  set($('#lb'), o.bottle); set($('#lc'), o.cover); set($('#la'), o.art); set($('#li'), o.ink); set($('#lg'), o.image || ''); set($('#lr'), o.rotor); set($('#ll'), o.liquid);
+  for (const [box, input] of CP) for (const b of $(box).children) { const y = b.dataset.v == $(input).value, q = b.parentNode; b.setAttribute('aria-checked', y); b.tabIndex = y ? 0 : -1; if (y && (b.offsetLeft < q.scrollLeft + q.offsetLeft || b.offsetLeft + b.offsetWidth > q.scrollLeft + q.offsetLeft + q.clientWidth)) q.scrollLeft = b.offsetLeft - q.offsetLeft - 60; }
+  $('#aw').hidden = $('#gw').hidden = !['round', 'jar'].includes(o.bottle);
+  $('#pn').textContent = name; $('#pt').textContent = same ? x.tip + (x.max ? ` Massimo: ${num(x.max)} ml ogni 100 litri al giorno.` : '') : 'Prodotti già pronti, con tipo e massimo compilati.';
+  $('#liq').classList.toggle('pr', dirty.has($('#lq')) || dirty.has($('#kd')));
+  const v = { name, size: Math.round(p.tank), left: Math.round(p.tank_left), level: p.tank ? p.tank_left / p.tank : .72 }, k = JSON.stringify([v, o]) + document.fonts.status; if (k == thumbs) return; thumbs = k;
+  LK.flask($('#pv'), { ...v, look: o }); for (const b of $('#cb').children) LK.flask(b.firstChild, { ...v, size: 0, look: { ...o, bottle: b.dataset.v } }); for (const b of $('#ca').children) LK.swatch(b.firstChild, b.dataset.v, o.ink);
+}
+async function lookSave(look) {
+  if (look.image === undefined && $('#lg').value.trim() && !$('#gw').hidden) return say('Foto: serve un indirizzo che inizi con http:// o https://, al massimo 110 caratteri');
+  if (await post('/api/look', { pump: sel, look }, 'Aspetto salvato')) { lookClean(); draw(); }
+}
 async function lookYaml() {
   let L; try { L = LK.parse($('#ly').value); } catch (e) { return say(cut(e.message)); }
   if (L.length > S.pumps.length) return say(`Il file descrive ${L.length} pompe, qui ce ne sono ${S.pumps.length}`);
@@ -202,9 +247,9 @@ async function lookYaml() {
 }
 function feed() {  // passa lo stato ai modelli
   if (!stage || !S) return;
-  const now = S.pumps.map((p, i) => ({ name: p.name, color: LK.COLORS[i], look: LK.look(p, i), k: p.cap ? p.counted / p.cap : 0, level: p.tank ? p.tank_left / p.tank : 0, left: Math.round(p.tank_left), size: Math.round(p.tank),  run: p.running && fails < 2, alarm: !!p.fault })), j = JSON.stringify(now) + $('#p').dataset.c;
+  const now = S.pumps.map((p, i) => ({ name: preview?.i == i && preview.name || p.name, color: LK.COLORS[i], look: preview?.i == i ? preview.look : LK.look(p, i), k: p.cap ? p.counted / p.cap : 0, level: p.tank ? p.tank_left / p.tank : 0, left: Math.round(p.tank_left), size: Math.round(p.tank),  run: p.running && fails < 2, alarm: !!p.fault })), j = JSON.stringify(now) + $('#p').dataset.c;
   if (j == feed.j) return;
-  feed.j = j; now.forEach((x, i) => (models[i] ||= stage.pump()).set(x)); dirty3 = true;
+  feed.j = j; now.forEach((x, i) => (models[i] ||= stage.pump()).set(x, calm.matches)); dirty3 = true;
 }
 let last3 = 0, idle3 = 0;  // idle3: se il telefono fatica a disegnare si anima meno
 function frame(t) {
@@ -213,7 +258,8 @@ function frame(t) {
   if (document.hidden || dlg.open && !wideQ.matches || dt < .03 || t < idle3) return;
   last3 = t;
   let move = false;
-  if (!calm.matches) { for (const m of models.slice(0, S.pumps.length)) move = m.tick(dt) || move; px += (tx - px) * .08; py += (ty - py) * .08; if (Math.abs(tx - px) + Math.abs(ty - py) > .004) move = true; }
+  for (const m of models.slice(0, S.pumps.length)) move = m.tick(dt, calm.matches) || move;
+  if (!calm.matches) { px += (tx - px) * .08; py += (ty - py) * .08; if (Math.abs(tx - px) + Math.abs(ty - py) > .004) move = true; }
   if (!move && !dirty3) return;
   dirty3 = false;
   const t0 = performance.now();
@@ -232,7 +278,7 @@ function draw() {
   const U = g.querySelectorAll('.u');
   S.pumps.forEach((p, i) => {
     const u = U[i], q = s => u.querySelector(s);
-    u.className = 'u' + (p.fault ? ' bad' : p.on || p.running ? '' : ' off');
+    u.className = 'u' + (p.fault ? ' bad' : p.running && fails < 2 ? ' go' : p.on ? '' : ' off');
     q('.n').textContent = `${i + 1} · ${p.name}`; q('.v b').textContent = `Usciti ${num(p.used)} ml`; q('.v span').textContent = p.cap ? `programma ${num(p.daily)} · blocco a ${num(p.cap)}` : ''; q('.w').textContent = status(p); q('.t').textContent = tank(p); q('.t').classList.toggle('lo', !!low(p)); q('meter').value = p.cap ? p.counted / p.cap : 0;
   });
   feed();
@@ -259,9 +305,9 @@ function each() {
   $('#carb').hidden = ![4, 5].includes(p.kind) || n >= 4 && n <= 8 && span(p.start, p.end) < 1440;
 }
 function open(i) {
-  sel = i; D = null; day = 0; seen = ''; dirty.clear(); const p = S.pumps[i]; guide = !p.flow || !p.cap || !p.daily; skipped.clear();
+  preview = null; sel = i; D = null; day = 0; seen = ''; dirty.clear(); const p = S.pumps[i]; guide = !p.flow || !p.cap || !p.daily; skipped.clear();
   for (const s of ['#ch', '#ht', '#hr', '#dmsg']) $(s).textContent = ''; $('#man').value = $('#meas').value = ''; label();
-  dlg.dataset.c = i; dlg.showModal(); dlg.scrollTop = 0; draw();
+  dlg.dataset.c = i; dlg.showModal(); dlg.scrollTop = 0; dirty3 = true; draw();
 }
 // Il pulsante ripete il valore capito: 1,5 e 1.5 si vedono uguali.
 function label() { const m = dec($('#man')), c = dec($('#meas')); $('#dose').textContent = m ? `Dosa ${num(m)} ml ora` : 'Dosa ora'; $('#cals').textContent = c ? `Salva ${num(c)} ml` : 'Salva misura'; }
@@ -335,18 +381,21 @@ async function start() {
   cdlg.onclick = e => { if (e.target == cdlg) cdlg.close(); };
   const keep = () => dirty.size && !say('Modifiche non salvate: salva, oppure premi Chiudi per scartarle.');
   dlg.onclick = e => { if (e.target == dlg && !keep()) dlg.close(); }; dlg.oncancel = e => { if (e.target == dlg && keep()) e.preventDefault(); };
-  dlg.onclose = () => { dirty.clear(); draw(); }; $('#yes').onclick = () => $('#ask').close('yes'); $('#no').onclick = () => $('#ask').close('');
+  dlg.onclose = () => { preview = null; dirty.clear(); dirty3 = true; draw(); }; $('#pk').onclick = e => { if (e.target.id == 'pk') e.target.close(); }; $('#yes').onclick = () => $('#ask').close('yes'); $('#no').onclick = () => $('#ask').close('');
   dlg.oninput = e => { if (e.target.closest('form') || ['lq', 'kd', 'lm'].includes(e.target.id)) dirty.add(e.target); label(); fill(); };
   document.querySelectorAll('[data-halt]').forEach(b => b.onclick = () => fast() || post('/api/stop', {}, 'Pompe ferme', 'Il comando non è arrivato: per fermare le pompe stacca i 12 V'));
   $('#add').onclick = () => post('/api/pumps', { count: S.pumps.length + 1 }); const P = () => S.pumps[sel], clean = q => $(q).querySelectorAll('input').forEach(x => dirty.delete(x));
-  $('#dose').onclick = async () => { const ml = need($('#man'), 'quanti ml dosare'); if (ml == null) return; const id = [...crypto.getRandomValues(new Uint32Array(2))].map(x => x.toString(36)).join(''); if (await post('/api/dose', { pump: sel, ml, id }, '', 'La dose può essere partita, controlla gli ml usciti prima di ripetere')) { $('#man').value = ''; label(); } };
+  $('#dose').onclick = async () => { const ml = need($('#man'), 'quanti ml dosare'); if (ml == null) return; const id = [...crypto.getRandomValues(new Uint32Array(2))].map(x => x.toString(36)).join(''); if (await post('/api/dose', { pump: sel, ml, id }, '', 'La dose può essere partita, controlla gli ml usciti prima di ripetere')) { $('#man').value = ''; label(); if (!wideQ.matches) { const i = sel; dlg.close(); $('#p').querySelectorAll('.u')[i].scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); } } };
   $('#clear').onclick = async () => { const i = sel; if (await post('/api/clear', { pump: i }, 'Guasto chiuso. Il programma è ancora spento.')) { reon = i; draw(); } };
   $('#reon').onclick = () => post('/api/config', conf(P(), { on: true }), 'Programma acceso'); $('#svc').onclick = () => post('/api/service', { pump: sel });
   $('#cals').onclick = async () => { const ml = need($('#meas'), 'i ml misurati'); if (ml != null && await post('/api/calibrate', { pump: sel, ml })) { $('#meas').value = ''; label(); say(P().cal_first != null ? 'Prima misura salvata: ora ripeti la corsa' : 'Taratura salvata', true); } };
   $('#reset').onclick = () => post('/api/reset', { pump: sel }, 'Conteggio del blocco azzerato'); $('#del').onclick = async () => { if (await post('/api/pumps', { count: S.pumps.length - 1 })) dlg.close(); };
-  const name = async (u, b, t) => { b.name = $('#lq').value.trim(); if (!b.name) return say('Scrivi il nome del liquido'); b.label_max = need($('#lm'), 'massimo in etichetta, 0 se non c\'è'); if (b.label_max == null) return; if (await post(u, b, t)) { for (const q of ['#lq', '#kd', '#lm']) dirty.delete($(q)); draw(); } };
-  $('#liq').onclick = () => name('/api/liquid', { pump: sel, kind: +$('#kd').value }, 'Liquido cambiato: ricontrolla dose, blocco e tanica'); $('#ren').onclick = () => name('/api/config', conf(P(), {}), 'Corretto');
-  $('#af').onsubmit = e => { e.preventDefault(); lookSave({ bottle: $('#lb').value, cover: $('#lc').value, rotor: $('#lr').value, liquid: $('#ll').value }); }; $('#l0').onclick = () => lookSave({});
+  const name = async (u, b, t) => { b.name = $('#lq').value.trim(); if (!b.name) return say('Scrivi il nome del liquido'); b.label_max = need($('#lm'), 'massimo in etichetta, 0 se non c\'è'); if (b.label_max == null) return; if (await post(u, b, t)) { for (const q of ['#lq', '#kd', '#lm']) dirty.delete($(q)); lookClean(); draw(); return true; } };
+  $('#liq').onclick = async () => {
+    const x = LK?.product($('#lq').value.trim()), pump = sel, ok = await name('/api/liquid', { pump, kind: +$('#kd').value }, 'Liquido cambiato: ricontrolla dose, blocco e tanica');
+    if (ok && x?.effect && x.kind == S.pumps[pump].kind && x.name == S.pumps[pump].name) await post('/api/effect', { pump, effect: x.effect }, 'Liquido cambiato: ricontrolla dose, blocco e tanica');
+  }; $('#ren').onclick = () => name('/api/config', conf(P(), {}), 'Corretto');
+  $('#af').onsubmit = e => { e.preventDefault(); lookSave(lookNow()); }; $('#l0').onclick = () => { $('#lg').value = ''; lookSave({}); };
   $('#lyd').ontoggle = e => { if (e.target.open) $('#ly').value = LK.dump(S.pumps); }; $('#lya').onclick = lookYaml; $('#lyo').onclick = () => $('#lyf').click();
   $('#lyf').onchange = async e => { const f = e.target.files[0]; if (f) $('#ly').value = await f.text(); e.target.value = ''; };
   $('#lys').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('#ly').value], { type: 'text/yaml' })); a.download = 'pumps.yaml'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };

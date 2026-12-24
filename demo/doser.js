@@ -1,7 +1,7 @@
 {
 const now = () => Date.now(), sec = () => Math.floor(now() / 1000), f2 = v => v.toLocaleString('it', { maximumFractionDigits: 2 }), hhmm = m => String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 const mk = (name, x) => ({ name, kind: 0, on: false, cap: 0, daily: 0, doses: 1, start: 600, end: 600, label_max: 0, last_at: 0, flow: 0, fault: 0, used: 0, counted: 0, cal_ready: false, cal_first: null, cal_days: null, tank: 0, tank_left: 0, rev: 1, ...x });
-const P = [mk('All-For-Reef', { kind: 12, on: true, cap: 28, daily: 20, doses: 8, flow: 4.1, used: 12.5, counted: 12.5, cal_days: 12, tank: 500, tank_left: 310, label_max: 25 }), mk('Vodka', { kind: 4, on: true, cap: 3, daily: 2.4, doses: 6, start: 600, end: 1080, flow: 3.9, used: 1.6, counted: 1.6, cal_days: 34, tank: 250, tank_left: 21 })];
+const P = [mk('All-For-Reef', { kind: 12, on: true, cap: 28, daily: 20, doses: 8, flow: 4.1, used: 12.5, counted: 12.5, cal_days: 12, tank: 500, tank_left: 310, label_max: 25 }), mk('Vodka', { label_max: 0, kind: 4, on: true, cap: 3, daily: 2.4, doses: 6, start: 600, end: 1080, flow: 3.9, used: 1.6, counted: 1.6, cal_days: 34, tank: 250, tank_left: 21 })];
 const D1 = 86400, TN = sec(), TESTS = [
   { name: 'KH', unit: 'dKH', dec: 1, max: 25, every: 4, pump: 0, rows: [[TN - 21 * D1, 8.4], [TN - 17 * D1, 8.2], [TN - 12 * D1, 8.0], [TN - 8 * D1, 7.9], [TN - 5 * D1, 7.6]], use: .66, daily: 23.6, note: 'Prima di cambiare la dose guarda anche il calcio: il produttore di All-For-Reef indica di regolarsi su quello.' },
   { name: 'Calcio', unit: 'mg/l', dec: 0, max: 800, every: 7, pump: 0, rows: [[TN - 19 * D1, 428], [TN - 12 * D1, 424], [TN - 5 * D1, 421]], use: 4.4, daily: 22.1, note: 'Il produttore di All-For-Reef indica il calcio come guida per la dose.' },
@@ -51,5 +51,5 @@ window.fetch = async (u, o) => {
   if (u == '/api/tests') return J({ tests: TESTS });
   if (u.startsWith('/api/history')) return J({ days: hist[+u.split('=')[1]] }); if (u.startsWith('/api/sensors')) return J(page(u, rows, { cols: ['probes/pH', 'probes/Temperatura', 'lamp/Luce'] })); if (u.startsWith('/api/doses')) return J(page(u, doses, {})); return J(state());
 };
-window.SIM = (k, x) => { if (k == 'fault' || k == 'leak') { P[0].fault = k == 'fault' ? 2 : 3; P[0].on = false; if (run?.p === 0) finish(); } if (k == 'link') { off = off ? 0 : now(); x.textContent = off ? 'Riaccendi le sonde' : 'Sonde spente'; } if (k == 'off') { dead = !dead; x.textContent = dead ? 'Torna raggiungibile' : 'Dosatore irraggiungibile'; } };
+window.SIM = (k, x) => { if (k == 'dose' && !run) { const ok = P.map((p, i) => i).filter(i => P[i].flow && !P[i].fault); if (ok.length) { const i = ok.find(i => i > (SIM.n ?? -1)) ?? ok[0]; SIM.n = i; P[i].counted += 1; run = { p: i, t: now(), ml: 1, end: now() + 15000 }; } } if (k == 'fault' || k == 'leak') { P[0].fault = k == 'fault' ? 2 : 3; P[0].on = false; if (run?.p === 0) finish(); } if (k == 'link') { off = off ? 0 : now(); x.textContent = off ? 'Riaccendi le sonde' : 'Sonde spente'; } if (k == 'off') { dead = !dead; x.textContent = dead ? 'Torna raggiungibile' : 'Dosatore irraggiungibile'; } };
 }

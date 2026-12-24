@@ -24,8 +24,9 @@ Interface, code comments and messages are in Italian.
 - Water test log: enter KH, calcium, magnesium, nitrate and phosphate. It works out the daily
   consumption of KH, calcium and magnesium and suggests a dose. It never changes the dose by itself.
 - Estimated bottle level, alerts through any endpoint that accepts `{"text","topic"}`.
-- Configurable look: bottle, pump cover, rotor and liquid colour, from the page or from a [YAML file](docs/pumps.yaml). Drawing only: it
-  cannot change doses or limits.
+- Product showcase: pick a known supplement or carbon source, vodka included, and its type and the maker's maximum are filled in.
+- Configurable look: bottle, illustration, pump cover and colours, or a photo of your own label. Live preview, saved from the page or from a
+  [YAML file](docs/pumps.yaml). Drawing only: it cannot change doses or limits.
 - 30 days of history, kept across restarts by an MQTT broker; without one it starts over.
 - Optional, read-only, over the same broker: shows the light of a [Heliarch](https://github.com/MadeinTaly/Heliarch) lamp next to pH and doses.
 

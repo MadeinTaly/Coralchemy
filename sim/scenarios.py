@@ -129,7 +129,7 @@ def aspetto(nuova):
     c = nuova(speed=40).accendi('doser'); c.pronto(); a = {'bottle': 'vodka', 'cover': 'smoke', 'rotor': '#f0d62e', 'liquid': '#dfe9ff'}; prima = c.pompa(1)
     c.vero('di base vuoto', prima['look'] == {}); c.ok('doser', '/api/look', pump=1, look=a); c.corrente('doser', 0); c.corrente('doser', 1); c.pronto(); p = c.pompa(1)
     c.vero('conservato', p['look'] == a and c.pompa(0)['look'] == {}); c.vero('programma intatto', all(p[k] == prima[k] for k in ('rev', 'on', 'cap', 'daily', 'doses', 'flow')))
-    for x in ('testo', [1], None, {'x': 'y' * 200}): c.vero('rifiutato', c.fai('doser', '/api/look', pump=1, look=x)[0] == 400)
+    for x in ('testo', [1], None, {'x': 'y' * 300}): c.vero('rifiutato', c.fai('doser', '/api/look', pump=1, look=x)[0] == 400)
     c.vero('senza password', c.http('doser', '/api/look', {'pump': 1, 'look': {}}, auth=False)[0] == 401)
     c.ok('doser', '/api/liquid', pump=1, name='Altro', kind=0, label_max=0); c.vero('liquido nuovo, aspetto di base', c.pompa(1)['look'] == {})
 

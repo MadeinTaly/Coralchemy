@@ -504,7 +504,7 @@ void apiLook() {
   JsonDocument d; int p; if (!pumpBody(d, p)) return;
   if (!d["look"].is<JsonObject>()) return bad("richiesta non valida");
   String s; serializeJson(d["look"], s);
-  if (s.length() > 160) return bad("aspetto troppo lungo");
+  if (s.length() > 280) return bad("aspetto troppo lungo");
   if (!prefs.putString(Key('v', p).k, s)) return bad(BROKEN);
   look[p] = s;
   apiState();
