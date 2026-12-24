@@ -5,12 +5,16 @@
 #include <esp_timer.h>
 #include "secrets.h"
 #include "core.h"
+#include "en.h"
 #include "page.h"
 #ifndef MQTT_URI
 #define MQTT_URI ""
 #endif
 #ifndef NOTIFY_URL
 #define NOTIFY_URL ""
+#endif
+#ifndef DEVICE_LANG
+#define DEVICE_LANG "it"
 #endif
 #ifndef UI_URL
 #define UI_URL ""
@@ -52,7 +56,7 @@ Store histCopy = {"coralchemy/probes/history", Hist::HEAD + Hist::CAP * (int)siz
 void histPublish() { storePublish(histCopy, hist.cols, Hist::HEAD, hist.row, Hist::CAP, hist.seq); }
 
 String num(float x, int d) { return isnan(x) ? String("null") : String(x, d); }
-String it(float x, int d) { if (isnan(x)) return "nessuna"; String s(x, d); s.replace(".", ","); return s; }
+String it(float x, int d) { if (isnan(x)) return "nessuna"; String s(x, d); if (!strcmp(nodeLang, "it")) s.replace(".", ","); return s; }
 bool shown(int i) { return st[i].on && !(calOn && PROBES[i].ch == PH_CH); }  // durante la taratura la sonda è nelle buste: per tutti è spenta
 
 // ---------- letture ----------
@@ -115,18 +119,18 @@ void watch() {
     if (!isnan(value[i])) s.okAt = millis();
     const bool was = s.fault;
     s.fault = millis() - s.okAt > FAULT_MS;
-    if (was && !s.fault) notify("Sonde: %s di nuovo leggibile, %s %s", p.name, it(value[i], p.decimals).c_str(), p.unit);
+    if (was && !s.fault) notify("Sonde: %s di nuovo leggibile, %s %s", tr(p.name), it(value[i], p.decimals).c_str(), p.unit);
     alertWhile(s.faultAlert, s.fault && adsOk, 6, "Sonde: %s non leggibile, sonda staccata o guasta", p.name);
-    if (alarmStep(s.alarm, s.limit, value[i], millis()) && !s.alarm.state) notify("Sonde: %s rientrato, %s %s", p.name, it(value[i], p.decimals).c_str(), p.unit);
-    alertWhile(s.limitAlert, s.alarm.state != 0, 6, "Sonde: %s %s, ora %s %s", p.name, s.alarm.state > 0 ? "troppo alto" : "troppo basso", it(value[i], p.decimals).c_str(), p.unit);
+    if (alarmStep(s.alarm, s.limit, value[i], millis()) && !s.alarm.state) notify("Sonde: %s rientrato, %s %s", tr(p.name), it(value[i], p.decimals).c_str(), p.unit);
+    alertWhile(s.limitAlert, s.alarm.state != 0, 6, "Sonde: %s %s, ora %s %s", tr(p.name), s.alarm.state > 0 ? tr("troppo alto") : tr("troppo basso"), it(value[i], p.decimals).c_str(), p.unit);
     if (s.fault) level = 2; else if (s.alarm.state && level < 1) level = 1;
-    text += (text.length() ? ", " : "") + (i ? String("") : String(p.name) + " ") + (isnan(value[i]) ? String("non leggibile") : it(value[i], p.decimals)) + (*p.unit ? String(" ") + p.unit : String(""));
+    text += (text.length() ? ", " : "") + (i ? String("") : String(tr(p.name)) + " ") + (isnan(value[i]) ? String(tr("non leggibile")) : it(value[i], p.decimals)) + (*p.unit ? String(" ") + p.unit : String(""));
   }
-  if (calOn) text += (text.length() ? ", " : "") + String("taratura pH in corso");
+  if (calOn) text += (text.length() ? ", " : "") + String(tr("taratura pH in corso"));
   if (!level && (calLate() || probeHealth(cal))) level = 1;
   static Alert late;
   alertWhile(late, calLate(), 24 * 7, "Sonde: sono passati più di %lu giorni dalla taratura del pH", (unsigned long)REMIND_DAYS);
-  nodeStatus(level, "%s", text.length() ? text.c_str() : "Monitoraggio spento");
+  nodeStatus(level, "%s", text.length() ? text.c_str() : tr("Monitoraggio spento"));
 }
 void linkTick() {
   Packet p = {};
@@ -169,7 +173,7 @@ void apiState() {
   JsonDocument d;
   const struct tm t = localNow();
   char b[24]; strftime(b, sizeof b, "%d/%m %H:%M", &t);
-  d["fw"] = FW; d["time_ok"] = timeOk; d["time"] = b; d["now"] = timeOk ? (uint32_t)time(nullptr) : 0;
+  d["fw"] = FW; d["lang"] = nodeLang; d["time_ok"] = timeOk; d["time"] = b; d["now"] = timeOk ? (uint32_t)time(nullptr) : 0;
   d["adc"] = adsOk; d["rssi"] = WiFi.RSSI(); d["uptime_s"] = (uint32_t)(esp_timer_get_time() / 1000000);
   for (int i = 0; i < NPROBES; i++) {
     JsonObject o = d["probes"].add<JsonObject>();
@@ -215,17 +219,17 @@ void apiProbe() {
   l.minutes = d["minutes"];
   if (const char *e = limitError(l, PROBES[i])) return bad(e);
   const bool on = d["on"];
-  if (st[i].on && !on && !confirmed(d, 1, String("Spegnere ") + PROBES[i].name + "? Sparisce anche da Home Assistant e dagli altri dispositivi, e non arrivano più avvisi.", "Spegni")) return;
+  if (st[i].on && !on && !confirmed(d, 1, String(tr("Spegnere ")) + tr(PROBES[i].name) + tr("? Sparisce anche da Home Assistant e dagli altri dispositivi, e non arrivano più avvisi."), tr("Spegni"))) return;
   const char k[] = {'l', (char)('0' + i), 0};
   if (!prefs.putBytes(k, &l, sizeof l) || !prefs.putBool(PROBES[i].onKey, on)) return bad("memoria guasta: non salvato");
   st[i].on = on; st[i].limit = l; st[i].alarm = {};
-  logf("%s: %s, minimo %s, massimo %s, dopo %u minuti", PROBES[i].name, on ? "acceso" : "spento", it(l.lo, 2).c_str(), it(l.hi, 2).c_str(), l.minutes);
+  logf("%s: %s, minimo %s, massimo %s, dopo %u minuti", PROBES[i].name, on ? tr("acceso") : tr("spento"), it(l.lo, 2).c_str(), it(l.hi, 2).c_str(), l.minutes);
   apiState();
 }
 void apiCalStart() {
   JsonDocument d; if (!body(d)) return;
   if (!adsOk) return bad("convertitore assente");
-  if (!confirmed(d, 1, "Iniziare la taratura? Per tutta la durata il pH sparisce da Home Assistant, dal dosatore e dallo storico, e i suoi avvisi tacciono.", "Inizia")) return;
+  if (!confirmed(d, 1, tr("Iniziare la taratura? Per tutta la durata il pH sparisce da Home Assistant, dal dosatore e dallo storico, e i suoi avvisi tacciono."), tr("Inizia"))) return;
   calEnd(); calOn = true; calSince = millis();
   logf("taratura guidata iniziata");
   apiState();
@@ -251,7 +255,7 @@ void apiCalSave() {
   Cal c = cal;
   if (const char *e = calFromPoints(points[0], points[1], c)) return bad(e);
   const float now = isnan(value[0]) ? NAN : phValue(volts[PH_CH], c);
-  if (!confirmed(d, 1, "Salvare la taratura? Pendenza " + it(slopePct(c), 0) + "%" + (probeHealth(c) == 2 ? ": la sonda è da cambiare" : probeHealth(c) ? ": la sonda sta invecchiando" : ": sonda in buono stato") + ". Con la taratura nuova la lettura attuale diventa pH " + it(now, 2) + ".", "Salva taratura")) return;
+  if (!confirmed(d, 1, tr("Salvare la taratura? Pendenza ") + it(slopePct(c), 0) + "%" + (probeHealth(c) == 2 ? tr(": la sonda è da cambiare") : probeHealth(c) ? tr(": la sonda sta invecchiando") : tr(": sonda in buono stato")) + tr(". Con la taratura nuova la lettura attuale diventa pH ") + it(now, 2) + ".", tr("Salva taratura"))) return;
   const char *e = saveCal(c, true);
   if (!e) calEnd();
   done(e);
@@ -263,7 +267,7 @@ void apiCalTemp() {
   if (!toFloat(d["ref"], ref) || isnan(value[1])) return bad("temperatura non disponibile o non valida");
   c.tOff += ref - value[1];
   if (const char *e = calError(c)) return bad(e);
-  if (!confirmed(d, 1, "Correggere la temperatura da " + it(value[1], 2) + " a " + it(ref, 2) + " °C?", "Correggi")) return;
+  if (!confirmed(d, 1, tr("Correggere la temperatura da ") + it(value[1], 2) + tr(" a ") + it(ref, 2) + " °C?", tr("Correggi"))) return;
   done(saveCal(c, false));
 }
 void apiCalSet() {
@@ -272,7 +276,7 @@ void apiCalSet() {
   const bool factory = d["factory"] | false;
   if (!factory && (!toFloat(d["v7"], c.v7) || !toFloat(d["v4"], c.v4) || !toFloat(d["toff"], c.tOff))) return bad("richiesta non valida");
   if (const char *e = calError(c)) return bad(e);
-  if (!confirmed(d, 1, "Sostituire la taratura? V7 da " + it(cal.v7, 4) + " a " + it(c.v7, 4) + ", V4 da " + it(cal.v4, 4) + " a " + it(c.v4, 4) + ", temperatura da " + it(cal.tOff, 2) + " a " + it(c.tOff, 2) + ".", "Sostituisci", true)) return;
+  if (!confirmed(d, 1, tr("Sostituire la taratura? V7 da ") + it(cal.v7, 4) + tr(" a ") + it(c.v7, 4) + tr(", V4 da ") + it(cal.v4, 4) + tr(" a ") + it(c.v4, 4) + tr(", temperatura da ") + it(cal.tOff, 2) + tr(" a ") + it(c.tOff, 2) + ".", tr("Sostituisci"), true)) return;
   done(saveCal(c, false));
 }
 
@@ -295,7 +299,7 @@ void setup() {
   Wire.begin(SDA_PIN, SCL_PIN);
   Wire.setTimeOut(20);
   adsOk = adsStart();
-  logf("ADS1115 %s", adsOk ? "presente" : "assente");
+  logf("ADS1115 %s", adsOk ? tr("presente") : tr("assente"));
 
   server.on("/api", HTTP_GET, apiLegacy);
   server.on("/api/state", HTTP_GET, apiState);
@@ -318,7 +322,7 @@ void setup() {
   storeAdd(histCopy);
 
   NodeConfig c;
-  c.host = HOST; c.title = "Sonde"; c.ap = "Coralchemy Probes"; c.fw = FW; c.node = "probes"; c.password = AP_PASS; c.tz = TZ_RULE; c.mini = PAGE;
+  c.host = HOST; c.title = "Sonde"; c.ap = "Coralchemy Probes"; c.fw = FW; c.node = "probes"; c.lang = DEVICE_LANG; c.words = EN; c.nWords = sizeof EN / sizeof *EN; c.password = AP_PASS; c.tz = TZ_RULE; c.mini = PAGE;
   c.altUser = "ota"; c.updateNoHeader = true;  // curl -u ota:<password> -F f=@probes.ino.bin http://coralchemy-probes.local/update
   c.uiFile = "probes.js"; c.uiReady = "PROBES_READY"; c.uiUrl = UI_URL; c.mqttUri = MQTT_URI; c.notifyUrl = NOTIFY_URL;
   c.ssid = WIFI_SSID; c.pass = WIFI_PASSWORD;

@@ -8,3 +8,6 @@ for t in test_*.cpp; do
   "$out/t"
 done
 node test_look.mjs
+node --expose-internals lang.cjs
+node test_playground.mjs
+python3 test_words.py

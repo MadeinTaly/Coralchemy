@@ -10,7 +10,8 @@ const int MAXP = 8;                        // pompe che la scheda può reggere
 const uint32_t RUN_MAX_MS = 30 * 60000UL;  // nessuna corsa più lunga
 const uint32_t SLOT_LATE_MIN = 60;         // una dose più in ritardo si salta: mai recuperi accumulati
 const uint32_t WINDOW_MIN = 23 * 60;       // non 24 ore: la dose di oggi alla stessa ora di ieri deve passare, anche con l'ora legale
-const uint32_t UL_MIN = 100, UL_MAX = 200000;
+const uint32_t UL_MIN = 100, UL_MAX = 200000, DOSE_MIN_MS = 700;  // sotto, il controllo della corrente non fa in tempo a vedere la pompa
+const uint32_t FLOW_MIN = 500, FLOW_MAX = 20000;                   // ul al minuto
 
 enum Kind : uint8_t { K_OTHER, K_NO3, K_PO4, K_NP, K_CARBON, K_CARBON_NP, K_AMINO, K_CA, K_KH, K_MG, K_KALK, K_TRACE, K_AFR, K_COUNT };  // AFR = All-For-Reef: calcio, KH, magnesio e tracce in un flacone
 const float AFR_MAX = 25, AFR_STEP = 2.5f, AFR_START = 5;  // ml ogni 100 litri al giorno, dal produttore: massimo, aumento a settimana, partenza
@@ -142,7 +143,7 @@ inline uint32_t takeSlot(const Cfg &c, Ledger &l, uint32_t now, uint32_t &missed
 // ---------- controlli ----------
 inline const char *cfgError(const Cfg &c) {
   if (c.capUl > UL_MAX || c.labelUl > UL_MAX) return "volume troppo alto";
-  if (c.flow && (c.flow < 1000 || c.flow > 20000)) return "portata fuori da 1-20 ml/min";
+  if (c.flow && (c.flow < FLOW_MIN || c.flow > FLOW_MAX)) return "portata fuori da 0,5-20 ml/min";
   if (c.doses < 1 || c.doses > 24) return "dosi al giorno: da 1 a 24";
   if (c.startMin >= 1440 || c.endMin >= 1440) return "orario non valido";
   if (c.fault >= F_COUNT || c.kind >= K_COUNT) return "valore sconosciuto";
@@ -151,6 +152,7 @@ inline const char *cfgError(const Cfg &c) {
   if (!c.flow) return "pompa non tarata";
   if (c.fault) return "guasto da confermare";
   if (perDose(c) < UL_MIN) return "ogni dose deve essere almeno 0,1 ml";
+  if (doseMs(perDose(c), c.flow) < DOSE_MIN_MS) return "dose troppo breve per questa pompa: usa meno dosi al giorno";
   if (doseMs(perDose(c), c.flow) > RUN_MAX_MS) return "dose singola oltre 30 minuti: aumenta le dosi al giorno";
   if (spanMin(c) < c.doses * 5u || doseMs(perDose(c), c.flow) / 60000 >= spanMin(c) / c.doses) return "fascia oraria troppo corta per tante dosi";
   return nullptr;
@@ -160,6 +162,7 @@ inline const char *doseError(const Cfg &c, const Ledger &l, uint32_t m, uint32_t
   if (c.fault) return "guasto da confermare";
   if (ul < UL_MIN) return "dose minima 0,1 ml";
   if (ul > remaining(c, l, m)) return "blocco di sicurezza: contano oggi e le ultime 23 ore";
+  if (doseMs(ul, c.flow) < DOSE_MIN_MS) return "dose troppo breve per questa pompa";
   if (doseMs(ul, c.flow) > RUN_MAX_MS) return "dose oltre 30 minuti";
   return nullptr;
 }
@@ -211,7 +214,7 @@ inline uint32_t slotGap(const Cfg &a, const Cfg &b) {
   return best;
 }
 
-// Taratura: la prima, o una diversa oltre il 20%, va ripetuta e le due misure devono stare entro il 10%.
+// Taratura, in ul al minuto: la prima, o una diversa oltre il 10%, va ripetuta e le due misure devono stare entro il 10%.
 enum Cal { CAL_OK, CAL_AGAIN, CAL_DIFFERENT };
 inline Cal calibrate(uint32_t oldFlow, uint32_t &first, uint32_t ul, uint32_t &flow) {
   const auto far = [](uint32_t a, uint32_t b, uint32_t pct) { return (a > b ? a - b : b - a) * 100ull > (uint64_t)a * pct; };
@@ -220,10 +223,13 @@ inline Cal calibrate(uint32_t oldFlow, uint32_t &first, uint32_t ul, uint32_t &f
     flow = (first + ul) / 2;
     return CAL_OK;
   }
-  if (!oldFlow || far(oldFlow, ul, 20)) { first = ul; return CAL_AGAIN; }
+  if (!oldFlow || far(oldFlow, ul, 10)) { first = ul; return CAL_AGAIN; }
   flow = ul;
   return CAL_OK;
 }
+
+// Portata misurata molto lontana da quella del modello: quasi sempre misura letta male o aria nel tubo. 0 = modello ignoto.
+inline bool flowOdd(uint32_t flow, uint32_t expected) { return expected && (flow * 2 < expected || flow * 2 > expected * 3); }
 
 // Corrente in mA. Il primo mezzo secondo è lo spunto. normal = media misurata durante la taratura, 0 = ignota.
 const float MA_OPEN = 30, MA_STALL = 900;

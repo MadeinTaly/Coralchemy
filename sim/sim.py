@@ -157,7 +157,9 @@ def prove(nomi):
         return e
     # La prima configurazione, fatta davvero dal portale, è il punto di partenza di tutte le altre.
     if not lancia('primo_avvio', '-')['ok']: return 1
-    with ThreadPoolExecutor(int(os.environ.get('SIM_JOBS', 6))) as ex: list(ex.map(lambda n: lancia(n, f'{base}/primo_avvio'), [n for n in nomi if n != 'primo_avvio']))
+    # Il browser vero vuole la CPU per sé: in mezzo alle altre prove scadono i suoi tempi.
+    with ThreadPoolExecutor(int(os.environ.get('SIM_JOBS', 6))) as ex: list(ex.map(lambda n: lancia(n, f'{base}/primo_avvio'), [n for n in nomi if n not in ('primo_avvio', 'pagine')]))
+    if 'pagine' in nomi: lancia('pagine', f'{base}/primo_avvio')
     male = [e['nome'] for e in esiti if not e['ok']]
     print(f'{len(esiti) - len(male)} su {len(esiti)} riuscite' + (', errori: ' + ', '.join(male) if male else '') + f'. File: {base}')
     return bool(male)

@@ -114,7 +114,10 @@ static void config() {
   Cfg b;
   assert(!cfgError(Cfg{}) && !cfgError(c));
   b = c; b.dailyUl = 6001; assert(cfgError(b));
-  b = c; b.flow = 0; assert(cfgError(b));
+  b = c; b.flow = 0; assert(cfgError(b)); b.flow = 499; assert(cfgError(b)); b.flow = 20001; assert(cfgError(b));
+  b = c; b.flow = 20000; b.doses = 24; b.dailyUl = 2400; assert(cfgError(b)); b.doses = 6; assert(!cfgError(b));  // 0,1 ml in 300 ms: troppo breve
+  Ledger dl; assert(doseError(b, dl, U, 200) && !doseError(b, dl, U, 240));
+  assert(!flowOdd(4000, 0) && !flowOdd(4000, 4000) && !flowOdd(2000, 4000) && flowOdd(1999, 4000) && !flowOdd(6000, 4000) && flowOdd(6001, 4000) && flowOdd(4000, 12000));
   b = c; b.doses = 0; assert(cfgError(b));
   b = c; b.fault = F_STALL; assert(cfgError(b));
   b = c; b.kind = K_COUNT; assert(cfgError(b));
@@ -154,6 +157,7 @@ static void cal() {
   assert(calibrate(0, first, 5000, flow) == CAL_DIFFERENT && first == 5000 && !flow);
   assert(calibrate(0, first, 4800, flow) == CAL_OK && flow == 4900);
   first = 0; assert(calibrate(4000, first, 4300, flow) == CAL_OK && flow == 4300);
+  first = 0; assert(calibrate(4000, first, 4500, flow) == CAL_AGAIN);
   first = 0; assert(calibrate(4000, first, 1200, flow) == CAL_AGAIN);
   first = 0; assert(calibrate(5000, first, 6250, flow) == CAL_AGAIN);
 }

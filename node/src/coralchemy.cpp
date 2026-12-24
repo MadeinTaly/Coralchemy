@@ -1,4 +1,5 @@
 #include "coralchemy.h"
+#include "en.h"
 #include <DNSServer.h>
 #include <ESPmDNS.h>
 #include <HTTPClient.h>
@@ -27,6 +28,19 @@ static const long long EPOCH_MIN = 1700000000;
 static bool guestOn = false;
 static const uint8_t ALL[6] = {255, 255, 255, 255, 255, 255};
 
+// ---------- lingua ----------
+char nodeLang[3] = "it";
+const char *tr(const char *s) {
+  if (!strcmp(nodeLang, "it")) return s;
+  for (int i = 0; i < cfg.nWords; i++) if (!strcmp(cfg.words[i].it, s)) return cfg.words[i].en;
+  for (const Word &w : NODE_EN) if (!strcmp(w.it, s)) return w.en;
+  return s;
+}
+static bool setLang(const char *l) {
+  for (const char *k : {"it", "en", "de", "fr", "es"}) if (!strcmp(k, l)) { strcpy(nodeLang, k); return true; }
+  return false;
+}
+
 // ---------- log ----------
 static const int LOGN = 100;
 static String logBuf[LOGN];
@@ -41,7 +55,7 @@ static void logLine(const char *b) {
 }
 void logf(const char *fmt, ...) {
   char b[200];
-  va_list a; va_start(a, fmt); vsnprintf(b, sizeof b, fmt, a); va_end(a);
+  va_list a; va_start(a, fmt); vsnprintf(b, sizeof b, tr(fmt), a); va_end(a);
   logLine(b);
 }
 
@@ -67,10 +81,10 @@ static void noteTask(void *) {
 }
 bool notify(const char *fmt, ...) {
   Note n;
-  va_list a; va_start(a, fmt); vsnprintf(n.text, sizeof n.text, fmt, a); va_end(a);
+  va_list a; va_start(a, fmt); vsnprintf(n.text, sizeof n.text, tr(fmt), a); va_end(a);
   logf("avviso: %s", n.text);
   if (!noteQ || xQueueSend(noteQ, &n, 0) == pdTRUE) return true;
-  logLine("troppi avvisi in coda: questo resta solo nel registro");
+  logLine(tr("troppi avvisi in coda: questo resta solo nel registro"));
   return false;
 }
 
@@ -79,7 +93,7 @@ bool alertWhile(Alert &a, bool active, int hours, const char *fmt, ...) {
   if (!active) { a.on = false; return false; }
   if (a.on && (!hours || now - a.at < hours * 3600000UL)) return false;
   char b[150];
-  va_list v; va_start(v, fmt); vsnprintf(b, sizeof b, fmt, v); va_end(v);
+  va_list v; va_start(v, fmt); vsnprintf(b, sizeof b, tr(fmt), v); va_end(v);
   static uint32_t fullAt;  // coda piena: si riprova fra un minuto, senza riempire il registro
   if (fullAt && now - fullAt < 60000) return false;
   if (!notify("%s", b)) { fullAt = now | 1; return false; }
@@ -91,7 +105,7 @@ bool alertWhile(Alert &a, bool active, int hours, const char *fmt, ...) {
 // ---------- risposte ----------
 void sendJson(int code, const String &s) { server.send(code, "application/json", s); }
 void sendJson(int code, const JsonDocument &d) { String s; serializeJson(d, s); sendJson(code, s); }
-void bad(const char *m) { logf("rifiutato: %s", m); JsonDocument d; d["error"] = m; sendJson(400, d); }
+void bad(const char *m) { m = tr(m); logf("rifiutato: %s", m); JsonDocument d; d["error"] = m; sendJson(400, d); }
 static bool onPortal() { return portal && server.client().localIP() == WiFi.softAPIP(); }  // lì la password è già quella della rete
 static bool passwordOk() {
   return onPortal() || server.authenticate("admin", cfg.password) || (cfg.altUser && server.authenticate(cfg.altUser, cfg.password));
@@ -118,7 +132,7 @@ bool confirmed(const JsonDocument &d, int step, const String &question, const ch
     for (auto &a : asked)
       if (a.question.length() && a.question == question && millis() - a.at < 120000) { a.question = ""; return true; }
   asked[next++ % 4] = {question, millis()};
-  JsonDocument o; o["confirm"] = step; o["question"] = question; o["action"] = action; o["serious"] = serious;
+  JsonDocument o; o["confirm"] = step; o["question"] = question; o["action"] = tr(action); o["serious"] = serious;
   sendJson(409, o);
   return false;
 }
@@ -240,7 +254,7 @@ struct Raw { uint8_t len, data[250]; };
 static void linkStart() {
   me.h.magic = NODE_MAGIC;
   me.h.boot = esp_random();
-  linkText(me.h.node, cfg.node); linkText(me.title, cfg.title); linkText(me.fw, cfg.fw);
+  linkText(me.h.node, cfg.node); linkText(me.title, tr(cfg.title)); linkText(me.fw, cfg.fw);
   linkQ = xQueueCreate(8, sizeof(Raw));
   esp_now_peer_info_t peer = {};  // canale 0 = quello in uso
   memcpy(peer.peer_addr, ALL, 6);
@@ -271,7 +285,7 @@ static void linkTake(const uint8_t *data, int len, Via via) {
 }
 void nodeStatus(int level, const char *fmt, ...) {
   char b[96];
-  va_list a; va_start(a, fmt); vsnprintf(b, sizeof b, fmt, a); va_end(a);
+  va_list a; va_start(a, fmt); vsnprintf(b, sizeof b, tr(fmt), a); va_end(a);
   linkText(me.text, b);
   me.level = level;
 }
@@ -341,11 +355,11 @@ static void wifiPage() {
   String o;
   for (int i = 0; i < n; i++) o += "<option value=\"" + esc(WiFi.SSID(i)) + "\">";
   if (n == WIFI_SCAN_FAILED || (n >= 0 && millis() - scanAt > 60000)) { WiFi.scanDelete(); WiFi.scanNetworks(true); scanAt = millis(); }
-  server.send(200, "text/html; charset=utf-8", "<!doctype html><html lang=it><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Rete WiFi</title>"
+  server.send(200, "text/html; charset=utf-8", "<!doctype html><html lang=" + String(!strcmp(nodeLang, "it") ? "it" : "en") + "><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>" + tr("Rete WiFi") + "</title>"
     "<style>body{font:1rem/1.5 sans-serif;background:#0a1230;color:#f3ecdd;max-width:24rem;margin:auto;padding:1rem}h1{font:400 2rem Georgia,serif}a{color:#f2a541}"
     "input,button{width:100%;padding:.7rem;margin:.3rem 0 1rem;font:inherit;box-sizing:border-box;border-radius:.8rem;border:1px solid #2f3d7c;background:#141f4d;color:inherit}button{background:#f2a541;color:#0a1230}</style>"
-    "<h1>" + String(cfg.title) + "</h1><form><label>Rete WiFi<input name=s list=n required maxlength=32 value=\"" + esc(wSsid) + "\"></label><datalist id=n>" + o +
-    "</datalist><label>Password (vuota: resta quella salvata)<input name=p type=password maxlength=64></label><label>Indirizzo dell'interfaccia (vuoto: pagina interna)<input name=ui placeholder='https://.../' value=\"" + esc(uiUrl) + "\"></label><button>Salva e riavvia</button></form><p id=m role=status>Le reti trovate compaiono ricaricando la pagina.</p><p><a href=/mini>Pagina interna</a></p>"
+    "<h1>" + String(tr(cfg.title)) + "</h1><form><label>" + tr("Rete WiFi") + "<input name=s list=n required maxlength=32 value=\"" + esc(wSsid) + "\"></label><datalist id=n>" + o +
+    "</datalist><label>" + tr("Password (vuota: resta quella salvata)") + "<input name=p type=password maxlength=64></label><label>" + tr("Indirizzo dell'interfaccia (vuoto: pagina interna)") + "<input name=ui placeholder='https://.../' value=\"" + esc(uiUrl) + "\"></label><button>" + tr("Salva e riavvia") + "</button></form><p id=m role=status>" + tr("Le reti trovate compaiono ricaricando la pagina.") + "</p><p><a href=/mini>" + tr("Pagina interna") + "</a></p>"
     "<script>document.forms[0].onsubmit=e=>{e.preventDefault();fetch('/wifi',{method:'POST',headers:{'X-Coralchemy':'1'},body:new URLSearchParams(new FormData(e.target))}).then(async r=>{const t=await r.text();try{m.textContent=JSON.parse(t).error}catch(_){m.textContent=t}}).catch(()=>m.textContent='Non riuscito')}</script></html>");
 }
 static void wifiSave() {
@@ -359,7 +373,7 @@ static void wifiSave() {
   ok = ok && prefs.putString("ssid", s);
   prefs.putString("uiurl", u);
   if (!ok) return bad("memoria guasta: non salvato");
-  server.send(200, "text/plain; charset=utf-8", "Salvato, riavvio.");
+  server.send(200, "text/plain; charset=utf-8", tr("Salvato, riavvio."));
   nodeRestart();
 }
 void nodeRestart() {
@@ -464,8 +478,8 @@ static void routes() {
     if (onPortal()) return go("/wifi");
     if (!uiUrl.length()) return go("/mini");
     // Come Heliarch: qui solo il caricatore, l'interfaccia vera sta fuori; se non arriva si passa a /mini.
-    server.send(200, "text/html; charset=utf-8", "<!doctype html><html lang=it><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1,viewport-fit=cover'><title>" + String(cfg.title) + "</title>"
-      "<body style='background:#0a1230;color:#f3ecdd;font-family:sans-serif'>Caricamento...<script>var s=document.createElement('script');s.src='" + uiUrl + cfg.uiFile +
+    server.send(200, "text/html; charset=utf-8", "<!doctype html><html lang=it><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1,viewport-fit=cover'><title>" + String(tr(cfg.title)) + "</title>"
+      "<body style='background:#0a1230;color:#f3ecdd;font-family:sans-serif'>" + String(tr("Caricamento...")) + "<script>var s=document.createElement('script');s.src='" + uiUrl + cfg.uiFile +
       "';s.onerror=function(){location.href='/mini'};setTimeout(function(){if(!window." + cfg.uiReady + ")location.href='/mini'},8000);document.head.appendChild(s)</script></html>");
   });
   server.on("/mini", HTTP_GET, [] { server.send_P(200, "text/html; charset=utf-8", cfg.mini); });
@@ -479,6 +493,13 @@ static void routes() {
     server.sendHeader("X-First", String(i > first ? i : 0));
     server.send(200, "text/plain; charset=utf-8", s);
   });
+  server.on("/api/lang", HTTP_POST, [] {
+    JsonDocument d; if (!body(d)) return;
+    if (!setLang(d["lang"] | "")) return bad("lingua non disponibile");
+    if (!prefs.putString("lang", nodeLang)) return bad("memoria guasta: non salvato");
+    linkText(me.title, tr(cfg.title));
+    JsonDocument o; o["lang"] = nodeLang; sendJson(200, o);
+  });
   server.on("/api/nodes", HTTP_GET, [] { JsonDocument d; nodesJson(d["nodes"].to<JsonArray>()); sendJson(200, d); });
   server.on("/wifi", HTTP_GET, wifiPage);
   server.on("/wifi", HTTP_POST, wifiSave);
@@ -488,12 +509,14 @@ static void routes() {
 
 void nodeBegin(const NodeConfig &c) {
   cfg = c;
+  setLang(c.lang);
   Serial.setTxTimeoutMs(0);  // senza PC collegato la seriale USB non deve rallentare il loop
   esp_ota_img_states_t st;
   pendingVerify = esp_ota_get_state_partition(esp_ota_get_running_partition(), &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY;
-  logf("avvio %s%s, causa %d", cfg.fw, pendingVerify ? " (in prova)" : "", (int)esp_reset_reason());
+  logf("avvio %s%s, causa %d", cfg.fw, pendingVerify ? tr(" (in prova)") : "", (int)esp_reset_reason());
   if (!prefs.begin(cfg.nvs, false)) logf("memoria non disponibile");
   configTzTime(*cfg.tz ? cfg.tz : "CET-1CEST,M3.5.0,M10.5.0/3", "pool.ntp.org", "time.google.com");
+  setLang(prefs.getString("lang", nodeLang).c_str());
   wSsid = prefs.getString("ssid", ""); wPass = prefs.getString("pass", "");
   if (!wSsid.length()) { wSsid = cfg.ssid; wPass = cfg.pass; }
   channel = constrain((int)prefs.getUChar("ch", 1), 1, 13);

@@ -6,11 +6,11 @@ def prova(f): PROVE[f.__name__] = f; return f
 MAGIC, NMAGIC = 0x31514341, 0x32514341
 
 def tara(c, i, vero=None):
-    """Taratura come da istruzioni: tubo nel misurino, 60 s, si scrivono i ml usciti; due volte se richiesto."""
+    """Taratura come da istruzioni: tubo nel bicchiere, 3 minuti, si scrivono i ml usciti; due volte se richiesto."""
     c.w.out[i] = 1
     for giro in range(4):
         prima = c.w.cup[i]; c.ok('doser', '/api/service', pump=i)
-        c.aspetta('fine corsa', 90, lambda: not c.pompa(i)['running'] and c.pompa(i)['cal_ready'])
+        c.aspetta('fine corsa', 270, lambda: not c.pompa(i)['running'] and c.pompa(i)['cal_ready'])
         j = c.ok('doser', '/api/calibrate', pump=i, ml=round((c.w.cup[i] - prima) / 1000, 2))
         if j['pumps'][i]['cal_first'] is None: break
     c.w.out[i] = 0
@@ -18,7 +18,7 @@ def tara(c, i, vero=None):
 
 @prova
 def primo_avvio(nuova):
-    c = nuova(speed=20).accendi('doser')
+    c = nuova(speed=40).accendi('doser')
     c.w.rate[1] = 3900
     # Nessuna rete in memoria: si passa dal portale.
     cod, t = c.aspetta('portale', 60, lambda: c.http('portale', '/wifi', auth=False))
@@ -117,11 +117,34 @@ def ora_sbagliata_avvio(nuova):
 @prova
 def pompa_piccola(nuova):
     """Una pompa da 150 mA bloccata ne assorbe 525: sotto la soglia fissa, si riconosce solo con la corrente imparata tarando."""
-    c = nuova(speed=20); c.w.ma[0] = 150; c.accendi('doser'); c.pronto(); c.programma(0, on=False); c.programma(1, on=False); tara(c, 0)
+    c = nuova(speed=40); c.w.ma[0] = 150; c.accendi('doser'); c.pronto(); c.programma(0, on=False); c.programma(1, on=False); tara(c, 0)
     c.corrente('doser', 0); c.corrente('doser', 1); c.pronto(); c.dose(0, 1); c.ferma(); c.vero('nessun falso allarme', c.pompa(0)['fault'] == 0)
     c.dose(0, 3); c.passa(5); c.w.fault[0] = 2; t = c.ora; c.aspetta('blocco rilevato', 20, lambda: c.pompa(0)['fault'] == 2); c.note.append(f'ferma in {c.ora - t:.1f} s')
     # Pompa sostituita con una più grande: si deve poter tarare.
     c.w.fault[0] = 0; c.ok('doser', '/api/clear', pump=0); c.w.ma[0] = 450; tara(c, 0); c.dose(0, 1); c.ferma(); c.vero('pompa nuova accettata', c.pompa(0)['fault'] == 0)
+
+@prova
+def modello(nuova):
+    """Cambiare pompa azzera la portata; una misura lontana da quella del modello va confermata sapendolo."""
+    c = nuova(speed=40).accendi('doser'); c.pronto(); c.programma(1, on=False); cod, q = c.http('doser', '/api/model', {'pump': 0, 'model': 'KFS 1:14 1x3', 'expected': 12}); c.vero('chiede conferma', cod == 409 and q['serious'])
+    p = c.ok('doser', '/api/model', pump=0, model='KFS 1:14 1x3', expected=12)['pumps'][0]; c.vero('portata azzerata e programma spento', p['flow'] == 0 and not p['on'] and p['model'] == 'KFS 1:14 1x3' and p['expected'] == 12); c.vero('dose rifiutata', c.dose(0, 1)[0] == 400)
+    c.w.out[0] = 1
+    for giro in range(2):
+        a = c.w.cup[0]; c.ok('doser', '/api/service', pump=0); c.aspetta('fine corsa', 270, lambda: c.pompa(0)['cal_ready'] and not c.pompa(0)['running']); cod, q = c.http('doser', '/api/calibrate', {'pump': 0, 'ml': round((c.w.cup[0] - a) / 1000, 2)})
+    c.vero(f'4 invece di 12: avviso {cod} {q}', cod == 409 and q['serious'] and 'ATTENZIONE' in q['question'])
+    c.corrente('doser', 0); c.corrente('doser', 1); c.pronto(); c.vero('modello conservato', c.pompa(0)['model'] == 'KFS 1:14 1x3' and c.pompa(0)['flow'] == 0)
+    for m, e in (('x' * 30, 1), ('<b>', 1), ('NKP', 90)): c.vero('rifiutato', c.fai('doser', '/api/model', pump=0, model=m, expected=e)[0] == 400)
+
+@prova
+def lingua(nuova):
+    """La lingua vale per errori, conferme e avvisi, si conserva, e fuori dall'italiano il dispositivo parla inglese."""
+    c = nuova(speed=40).accendi('doser', 'probes'); c.pronto(); c.pronto('probes'); c.programma(1, on=False); c.vero('italiano di base', c.stato()['lang'] == 'it' and 'tanica' in c.fai('doser', '/api/tank', pump=0, size=1, left=2)[1]['error'])
+    c.vero('senza password', c.http('doser', '/api/lang', {'lang': 'en'}, auth=False)[0] == 401); c.vero('sconosciuta', c.fai('doser', '/api/lang', lang='xx')[0] == 400); c.ok('doser', '/api/lang', lang='en')
+    c.vero('errore', c.fai('doser', '/api/tank', pump=0, size=1, left=2)[1]['error'] == 'bottle: content between 0 and its capacity, 50 litres at most')
+    q = c.http('doser', '/api/dose', {'pump': 0, 'ml': 1.5, 'id': 'q'})[1]; c.vero(f'conferma {q}', 'dose now 1.50 ml? Dispensed so far today: 0.00 ml' in q['question'] and q['action'] == 'Dose 1.50 ml')
+    c.dose(0, 3); c.passa(3); c.w.fault[0] = 2; c.aspetta('avviso', 60, lambda: any('pump blocked, check tube and rollers. Schedule off' in a for a in c.avvisi())); c.w.fault[0] = 0
+    c.ok('doser', '/api/lang', lang='de'); c.corrente('doser', 0); c.corrente('doser', 1); c.pronto(); c.vero('conservata, messaggi in inglese', c.stato()['lang'] == 'de' and c.fai('doser', '/api/dose', pump=0, ml=1, id='z')[1]['error'] == 'fault to be cleared')
+    c.ok('probes', '/api/lang', lang='en'); c.aspetta('testo del vicino', 60, lambda: any(n['title'] == 'Probes' for n in c.stato()['nodes'])); q = c.http('probes', '/api/cal/start', {})[1]; c.vero('sonde', q['question'].startswith('Start the calibration?') and q['action'] == 'Start')
 
 @prova
 def aspetto(nuova):
@@ -144,10 +167,10 @@ def silenzio(nuova):
 def taratura(nuova):
     c = nuova(speed=40).accendi('doser'); c.pronto(); c.programma(0, on=False)
     c.vero('senza corsa non si salva', c.fai('doser', '/api/calibrate', pump=0, ml=4)[0] == 400)
-    def corsa(): c.ok('doser', '/api/service', pump=0); c.aspetta('fine', 90, lambda: c.pompa(0)['cal_ready'] and not c.pompa(0)['running'])
-    c.w.out[0] = 1; corsa(); j = c.ok('doser', '/api/calibrate', pump=0, ml=1.2); c.vero('1,2 invece di 4: portata non toccata', j['pumps'][0]['flow'] > 3.9 and j['pumps'][0]['cal_first'] == 1.2)
-    corsa(); cod, e, _ = c.fai('doser', '/api/calibrate', pump=0, ml=4); c.vero('misure troppo diverse rifiutate', cod == 400 and c.pompa(0)['flow'] > 3.9)
-    corsa(); c.ok('doser', '/api/calibrate', pump=0, ml=4.02); c.circa('portata', c.pompa(0)['flow'], 4, .05)
+    def corsa(): c.ok('doser', '/api/service', pump=0); c.aspetta('fine', 270, lambda: c.pompa(0)['cal_ready'] and not c.pompa(0)['running'])
+    c.w.out[0] = 1; corsa(); j = c.ok('doser', '/api/calibrate', pump=0, ml=3.6); c.vero('3,6 invece di 12: portata non toccata', j['pumps'][0]['flow'] > 3.9 and j['pumps'][0]['cal_first'] == 3.6)
+    corsa(); cod, e, _ = c.fai('doser', '/api/calibrate', pump=0, ml=12); c.vero('misure troppo diverse rifiutate', cod == 400 and c.pompa(0)['flow'] > 3.9)
+    corsa(); c.ok('doser', '/api/calibrate', pump=0, ml=12.06); c.circa('portata', c.pompa(0)['flow'], 4, .05)
     # Tubo con aria: la prima misura è bassa, il sistema chiede di ripetere.
     c.w.air[0] = 1500; corse = 0; prima = None
     while corse < 5:
@@ -312,7 +335,7 @@ def pagine(nuova):
     if not m: c.note.append('saltata: manca Chromium'); return
     e = {**os.environ, 'H': m[0], 'LD_LIBRARY_PATH': L + '/usr/lib/x86_64-linux-gnu', 'XDG_DATA_HOME': L + '/usr/share', 'FONTCONFIG_PATH': L + '/etc/fonts', 'PW': T + '/js/node_modules/playwright-core', 'FOTO': c.dir}
     r = subprocess.run(['node', SIM + '/pages.cjs'], env=e, capture_output=True, text=True, timeout=120); c.note.append(' | '.join(r.stdout.strip().splitlines()))
-    c.vero('browser: ' + r.stderr[-400:], r.returncode == 0); c.ferma(); c.circa('ml veri dalla pagina', c.vasca(), 1, .03)
+    c.vero('browser: ' + r.stderr[:1500], r.returncode == 0); c.ferma(); c.circa('ml veri dalla pagina', c.vasca(), 1, .03)
 
 def giorni(nuova, modo, giorni, semi):
     """Tempo a passi, un processo per seme. Nessun arco di 23 ore può superare il blocco, contando i ml veri."""

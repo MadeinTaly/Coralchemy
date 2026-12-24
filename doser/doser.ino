@@ -6,6 +6,7 @@
 #include "core.h"
 #include "lamp.h"
 #include "tests.h"
+#include "en.h"
 #include "page.h"
 #ifndef MQTT_URI
 #define MQTT_URI ""
@@ -18,6 +19,9 @@
 #endif
 #ifndef LAMP_IP
 #define LAMP_IP ""
+#endif
+#ifndef DEVICE_LANG
+#define DEVICE_LANG "it"
 #endif
 #ifndef UI_URL
 #define UI_URL ""
@@ -32,7 +36,7 @@ static_assert(sizeof(AP_PASS) >= 9, "AP_PASS in secrets.h: almeno 8 caratteri");
 // Mai GPIO2/8/9 (avvio), 6 (pull-up JTAG) o 21 (TX, alto all'avvio): la pompa partirebbe da sola. GPIO20 può avere un pull-up debole: per ultimo.
 const int PUMP[MAXP] = {4, 5, 3, 10, 0, 1, 7, 20};
 const int SDA_PIN = 6, SCL_PIN = 2;  // I2C sui pin che all'avvio devono stare alti
-const uint32_t CAL_MS = 60000, CAL_DAYS = 30;
+const uint32_t CAL_MS = 180000, CAL_DAYS = 30;  // tre minuti: anche a 1 ml/min l'errore di lettura resta piccolo
 
 Preferences prefs;
 Cfg cfg[MAXP];
@@ -46,11 +50,13 @@ Tests tests;
 bool calReady[MAXP];
 uint32_t calFirst[MAXP];
 String look[MAXP];  // aspetto nella pagina, oggetto JSON deciso dall'interfaccia: qui si conserva e basta
+String model[MAXP];       // sigla della pompa montata, scelta nella pagina; vuota = ignota
+uint32_t expected[MAXP];  // portata nominale del modello, ul al minuto: serve solo ad avvisare
 float maNormal[MAXP], maRun[MAXP];  // corrente a regime: salvata con la taratura, e media dell'ultima corsa di servizio
 
 uint32_t utcMin() { return time(nullptr) / 60; }
 uint32_t localMin() { return minuteNumber(localNow()); }
-String mlText(uint32_t ul) { String s(ul / 1000.0, 2); s.replace(".", ","); return s + " ml"; }
+String mlText(uint32_t ul) { String s(ul / 1000.0, 2); if (!strcmp(nodeLang, "it")) s.replace(".", ","); return s + " ml"; }
 String title(int p) { return String(p + 1) + " · " + NAME[p]; }
 
 // ---------- memoria ----------
@@ -198,7 +204,6 @@ const char *startRun(int p, uint32_t ul, uint32_t ms, uint32_t slot, bool servic
     if (const char *e = doseError(cfg[p], led[p], utcMin(), ul)) return e;
     // La dose si scrive come fatta prima di partire: un riavvio a metà può dare meno, mai di più.
     Ledger l = led[p];
-    if (ms < 700 && ina[p / 3].ok) return "dose troppo breve per controllare la pompa: usa meno dosi al giorno";
     ledgerAdd(l, endMin, ul);
     l.outUl += ul;
     l.openUl = ul;
@@ -212,7 +217,7 @@ const char *startRun(int p, uint32_t ul, uint32_t ms, uint32_t slot, bool servic
   run = {true, service, !slot, p, ul, cfg[p].flow, led[p].day, endMin, millis(), ms};
   digitalWrite(PUMP[p], HIGH);
   if (service) logf("%s: corsa di servizio, %lu s", NAME[p], ms / 1000);
-  else logf("%s: %s %.2f ml, oggi %.2f, blocco a %.2f", NAME[p], slot ? "dose" : "dose manuale", ul / 1000.0, led[p].outUl / 1000.0, cfg[p].capUl / 1000.0);
+  else logf("%s: %s %.2f ml, oggi %.2f, blocco a %.2f", NAME[p], slot ? tr("dose") : tr("dose manuale"), ul / 1000.0, led[p].outUl / 1000.0, cfg[p].capUl / 1000.0);
   return nullptr;
 }
 // giveBack: torna disponibile quanto sicuramente non è uscito. Con un guasto no: non si sa.
@@ -224,7 +229,7 @@ uint32_t endRun(const char *why, bool giveBack) {
   const uint32_t ran = min((stopNow ? stopAt : millis()) - run.start, run.ms);
   run.active = false;
   uint32_t out = runOut(ran, run.flow, run.service ? UINT32_MAX : run.ul);
-  if (!whole) logf("%s: fermata dopo %.1f s, %s", NAME[run.p], ran / 1000.0, why);
+  if (!whole) logf("%s: fermata dopo %.1f s, %s", NAME[run.p], ran / 1000.0, tr(why));
   if (run.service) { if (whole) calReady[run.p] = true; }
   else {
     if (whole) out = run.ul;
@@ -245,10 +250,10 @@ void setFault(int p, Fault f) {
     if (!saveCfg(p, c)) { cfg[p].fault = f; cfg[p].on = 0; }
     faultAlert[p].on = false;
   }
-  if (run.active && run.p == p) endRun(FAULT[f], false);
+  if (run.active && run.p == p) endRun(tr(FAULT[f]), false);
 }
 void faultTick() {
-  for (int p = 0; p < np; p++) alertWhile(faultAlert[p], cfg[p].fault, cfg[p].fault == F_LEAK ? 1 : 12, "%s: %s. Programma spento", NAME[p], FAULT[cfg[p].fault]);
+  for (int p = 0; p < np; p++) alertWhile(faultAlert[p], cfg[p].fault, cfg[p].fault == F_LEAK ? 1 : 12, "%s: %s. Programma spento", NAME[p], tr(FAULT[cfg[p].fault]));
 }
 
 bool inaRead(int m, uint8_t reg, int16_t &v) {
@@ -262,7 +267,7 @@ void inaProbe() {
   for (int m = 0; m < INA_N && m * 3 < np; m++) {
     int16_t id;
     if (!ina[m].ok && inaRead(m, 0xFE, id) && id == 0x5449) { ina[m].ok = ina[m].seen = true; ina[m].bad = 0; logf("INA3221 %d presente", m + 1); }
-    alertWhile(ina[m].alert, !ina[m].ok, 24, "Controllo pompe %d %s: blocchi e distacchi non vengono segnalati", m + 1, ina[m].seen ? "non risponde" : "assente");
+    alertWhile(ina[m].alert, !ina[m].ok, 24, "Controllo pompe %d %s: blocchi e distacchi non vengono segnalati", m + 1, ina[m].seen ? tr("non risponde") : tr("assente"));
   }
 }
 void currentTick() {
@@ -317,8 +322,8 @@ void apiState() {
   const struct tm t = localNow();
   const uint32_t now = time(nullptr), m = utcMin();
   char b[24]; strftime(b, sizeof b, "%d/%m %H:%M", &t);
-  d["fw"] = FW; d["time_ok"] = timeOk; d["time"] = b; d["minute"] = t.tm_hour * 60 + t.tm_min; d["now"] = timeOk ? now : 0;
-  d["busy"] = run.active; d["rssi"] = WiFi.RSSI(); d["uptime_s"] = millis() / 1000; d["max"] = MAXP; d["litres"] = litres;
+  d["fw"] = FW; d["lang"] = nodeLang; d["time_ok"] = timeOk; d["time"] = b; d["minute"] = t.tm_hour * 60 + t.tm_min; d["now"] = timeOk ? now : 0;
+  d["busy"] = run.active; d["rssi"] = WiFi.RSSI(); d["uptime_s"] = millis() / 1000; d["max"] = MAXP; d["cal_s"] = CAL_MS / 1000; d["litres"] = litres;
   bool all = true;
   for (int p = 0; p < np; p++) all = all && ina[p / 3].ok;
   d["ina"] = all;
@@ -333,7 +338,8 @@ void apiState() {
     o["running"] = r; o["left_s"] = r && ran < run.ms ? (run.ms - ran) / 1000 : 0; o["cal_ready"] = calReady[p];
     o["look"] = serialized(look[p].length() ? look[p] : String("{}"));
     o["tank"] = care[p].sizeUl / 1000.0; o["tank_left"] = care[p].leftUl / 1000.0;
-    if (calFirst[p]) o["cal_first"] = calFirst[p] / 1000.0; else o["cal_first"] = nullptr;
+    o["model"] = model[p]; o["expected"] = expected[p] / 1000.0;
+    if (calFirst[p]) o["cal_first"] = calFirst[p] * (CAL_MS / 60000) / 1000.0; else o["cal_first"] = nullptr;
     if (care[p].calAt && timeOk) o["cal_days"] = (now - care[p].calAt) / 86400; else o["cal_days"] = nullptr;
     if (isnan(mA[p])) o["ma"] = nullptr; else o["ma"] = mA[p];
   }
@@ -357,8 +363,8 @@ String pairText(int p, const Cfg &c) {
   for (int i = 0; i < np && c.on; i++) {
     const uint32_t gap = i == p || !cfg[i].on ? 0 : pairGap(c.kind, cfg[i].kind);
     if (!gap) continue;
-    if (gap == 1440) s += String("Anche ") + NAME[i] + " è carbonio: le due dosi si sommano. ";
-    else if (slotGap(c, cfg[i]) < gap) s += String("Attenzione: esce a meno di ") + gap + " minuti da " + NAME[i] + ", meglio distanziarli. ";
+    if (gap == 1440) s += String(tr("Anche ")) + NAME[i] + tr(" è carbonio: le due dosi si sommano. ");
+    else if (slotGap(c, cfg[i]) < gap) s += String(tr("Attenzione: esce a meno di ")) + gap + tr(" minuti da ") + NAME[i] + tr(", meglio distanziarli. ");
   }
   return s;
 }
@@ -380,24 +386,24 @@ void apiConfig() {
   if (needsConfirm(o, c)) {
     String q = title(p) + ". ";
     if (c.dailyUl != o.dailyUl || c.doses != o.doses) {
-      q += "Ogni dose: da " + mlText(perDose(o)) + " a " + mlText(perDose(c)) + ". Totale in un giorno: da " + mlText(o.dailyUl) + " a " + mlText(c.dailyUl);
-      if (o.dailyUl && c.dailyUl >= o.dailyUl * 2) q += ", " + String((float)c.dailyUl / o.dailyUl, 1) + " volte tanto";
+      q += tr("Ogni dose: da ") + mlText(perDose(o)) + tr(" a ") + mlText(perDose(c)) + tr(". Totale in un giorno: da ") + mlText(o.dailyUl) + tr(" a ") + mlText(c.dailyUl);
+      if (o.dailyUl && c.dailyUl >= o.dailyUl * 2) q += ", " + String((float)c.dailyUl / o.dailyUl, 1) + tr(" volte tanto");
       q += ". ";
     }
-    if (c.capUl != o.capUl) q += "Blocco: da " + mlText(o.capUl) + " a " + mlText(c.capUl) + ". ";
-    if (c.on && !o.on) q += "Il programma si accende. ";
-    if (c.on && o.on && (c.startMin != o.startMin || c.endMin != o.endMin)) q += "Cambiano gli orari: oggi può uscire di più del solito, mai oltre il blocco. ";
-    if (high) q += "ATTENZIONE: il produttore di All-For-Reef indica di partire da " + mlText(AFR_START * litres * 10) + " al giorno. Vai oltre solo se è già la tua dose abituale. ";
-    else if (fast && c.kind == K_AFR) q += "ATTENZIONE: il produttore di All-For-Reef indica di aumentare al massimo di 2,5 ml ogni 100 litri a settimana. ";
-    else if (fast) q += "ATTENZIONE: il carbonio cresce più del 25% in una settimana. Può togliere ossigeno alla vasca in poche ore: aumenta a piccoli passi. ";
+    if (c.capUl != o.capUl) q += tr("Blocco: da ") + mlText(o.capUl) + tr(" a ") + mlText(c.capUl) + ". ";
+    if (c.on && !o.on) q += tr("Il programma si accende. ");
+    if (c.on && o.on && (c.startMin != o.startMin || c.endMin != o.endMin)) q += tr("Cambiano gli orari: oggi può uscire di più del solito, mai oltre il blocco. ");
+    if (high) q += tr("ATTENZIONE: il produttore di All-For-Reef indica di partire da ") + mlText(AFR_START * litres * 10) + tr(" al giorno. Vai oltre solo se è già la tua dose abituale. ");
+    else if (fast && c.kind == K_AFR) q += tr("ATTENZIONE: il produttore di All-For-Reef indica di aumentare al massimo di 2,5 ml ogni 100 litri a settimana. ");
+    else if (fast) q += tr("ATTENZIONE: il carbonio cresce più del 25% in una settimana. Può togliere ossigeno alla vasca in poche ore: aumenta a piccoli passi. ");
     const float hint = litres / 100 * c.labelUl;
     const bool over = hint > 0 && c.capUl > hint;
-    if (over) q += "Il blocco supera il massimo in etichetta per la tua vasca, " + mlText(hint) + ". ";
+    if (over) q += tr("Il blocco supera il massimo in etichetta per la tua vasca, ") + mlText(hint) + ". ";
     q += pairText(p, c);
     if (c.dailyUl > o.dailyUl && (isCarbon(c.kind) || c.kind == K_AFR))
       for (int i = 0; i < np; i++)
-        if (i != p && cfg[i].on && (isCarbon(cfg[i].kind) || cfg[i].kind == K_AFR) && cfg[i].refAt && time(nullptr) - cfg[i].refAt < 7 * 86400) q += String("Hai cambiato da meno di una settimana anche ") + NAME[i] + ": tutti e due consumano ossigeno, meglio aumentarne uno per volta. ";
-    const String act = c.on ? "Dosa " + mlText(c.dailyUl) + " al giorno" : String("Salva");
+        if (i != p && cfg[i].on && (isCarbon(cfg[i].kind) || cfg[i].kind == K_AFR) && cfg[i].refAt && time(nullptr) - cfg[i].refAt < 7 * 86400) q += String(tr("Hai cambiato da meno di una settimana anche ")) + NAME[i] + tr(": tutti e due consumano ossigeno, meglio aumentarne uno per volta. ");
+    const String act = c.on ? tr("Dosa ") + mlText(c.dailyUl) + tr(" al giorno") : String(tr("Salva"));
     if (!confirmed(d, 1, q, act.c_str(), fast || over || (o.dailyUl && c.dailyUl >= o.dailyUl * 2))) return;
   }
   if (c.on && (!o.on || c.doses != o.doses || c.startMin != o.startMin || c.endMin != o.endMin)) {  // un programma nuovo parte dalla prossima dose, non da una già passata
@@ -408,7 +414,7 @@ void apiConfig() {
   }
   if (!saveCfg(p, c)) return bad(BROKEN);
   if (name != NAME[p] && !saveName(p, name)) return bad(BROKEN);
-  logf("%s: %s, %.2f ml in %u dosi, blocco a %.2f", NAME[p], c.on ? "acceso" : "spento", c.dailyUl / 1000.0, c.doses, c.capUl / 1000.0);
+  logf("%s: %s, %.2f ml in %u dosi, blocco a %.2f", NAME[p], c.on ? tr("acceso") : tr("spento"), c.dailyUl / 1000.0, c.doses, c.capUl / 1000.0);
   apiState();
 }
 void apiLiquid() {
@@ -418,7 +424,7 @@ void apiLiquid() {
   if (const char *e = nameError(name, p)) return bad(e);
   if (!d["kind"].is<uint8_t>() || d["kind"].as<uint8_t>() >= K_COUNT || !toUl(d["label_max"], c.labelUl)) return bad("richiesta non valida");
   if (run.active && run.p == p) return bad("ferma prima la pompa");
-  if (!confirmed(d, 1, "Pompa " + String(p + 1) + ": da " + NAME[p] + " a " + name + ". Il programma si spegne, dose, blocco e tanica tornano a zero. Nel tubo c'è ancora il liquido vecchio: svuotalo fuori dalla vasca.", "Cambia liquido", true)) return;
+  if (!confirmed(d, 1, tr("Pompa ") + String(p + 1) + tr(": da ") + NAME[p] + tr(" a ") + name + tr(". Il programma si spegne, dose, blocco e tanica tornano a zero. Nel tubo c'è ancora il liquido vecchio: svuotalo fuori dalla vasca."), tr("Cambia liquido"), true)) return;
   c.kind = d["kind"]; c.on = 0;
   if (c.kind == K_AFR && !c.labelUl) c.labelUl = AFR_MAX * 1000; c.dailyUl = c.capUl = c.refUl = c.refAt = 0;
   Care k = care[p]; k.sizeUl = k.leftUl = 0;
@@ -440,37 +446,42 @@ void apiDose() {
   if (!timeOk) return bad("ora sconosciuta");
   if (!today(p)) return bad(BROKEN);
   if (const char *e = doseError(cfg[p], led[p], utcMin(), ul)) return bad(e);
-  String q = title(p) + ": dosare ora " + mlText(ul) + "? Oggi ne sono usciti " + mlText(led[p].outUl) + ". ";
+  String q = title(p) + tr(": dosare ora ") + mlText(ul) + tr("? Oggi ne sono usciti ") + mlText(led[p].outUl) + ". ";
   bool near = false;
   for (int i = 0; i < np; i++) {
     const uint32_t gap = i == p ? 0 : pairGap(cfg[p].kind, cfg[i].kind), ago = ((uint32_t)time(nullptr) - led[i].lastAt) / 60;
-    if (gap && led[i].lastAt && ago < min(gap, (uint32_t)120)) { near = true; q += String("Attenzione: ") + NAME[i] + " è uscito " + ago + " minuti fa, meglio aspettare. "; }
+    if (gap && led[i].lastAt && ago < min(gap, (uint32_t)120)) { near = true; q += String(tr("Attenzione: ")) + NAME[i] + tr(" è uscito ") + ago + tr(" minuti fa, meglio aspettare. "); }
   }
-  if (!confirmed(d, 1, q, ("Dosa " + mlText(ul)).c_str(), near)) return;
+  if (!confirmed(d, 1, q, (tr("Dosa ") + mlText(ul)).c_str(), near)) return;
   const char *e = startRun(p, ul, doseMs(ul, cfg[p].flow), 0, false);
   if (!e) seen[si++ % 4] = id;
   done(e);
 }
 void apiCalibrate() {
   JsonDocument d; int p; uint32_t ul, flow = 0; if (!pumpBody(d, p)) return;
-  if (!calReady[p]) return bad("prima serve una corsa completa di 60 secondi");
-  if (!toUl(d["ml"], ul) || ul < 1000 || ul > 20000) return bad("misura fuori da 1-20 ml: ripeti la corsa");
+  if (!calReady[p]) return bad("prima serve una corsa completa di 3 minuti");
+  if (!toUl(d["ml"], ul)) return bad("misura non valida");
+  const uint32_t got = ul;
+  ul = (uint64_t)ul * 60000 / CAL_MS;
+  if (ul < FLOW_MIN || ul > FLOW_MAX) return bad("misura fuori da 1,5-60 ml in 3 minuti: ripeti la corsa. Una pompa più veloce non è adatta");
   Cfg c = cfg[p];
   uint32_t first = calFirst[p];
   const Cal r = calibrate(c.flow, first, ul, flow);
   if (r != CAL_OK) {
     calFirst[p] = first; calReady[p] = false;
-    logf("%s: misurati %.2f ml, serve un'altra corsa", NAME[p], ul / 1000.0);
-    return done(r == CAL_DIFFERENT ? "le due misure sono troppo diverse: togli l'aria dal tubo e ripeti" : nullptr);
+    logf("%s: misurati %.2f ml, serve un'altra corsa", NAME[p], got / 1000.0);
+    return done(r == CAL_DIFFERENT ? tr("le due misure sono troppo diverse: togli l'aria dal tubo e ripeti") : nullptr);
   }
   const uint32_t old = c.flow;
   c.flow = flow;
   if (const char *e = cfgError(c)) return bad(e);
   const bool big = old && (flow > old * 6 / 5 || flow < old * 4 / 5);
-  String q = title(p) + ": portata " + (old ? "da " + mlText(old) + " a " : "di ") + mlText(flow) + " al minuto. ";
-  q += flow < old ? "Ogni dose durerà di più: se la misura è sbagliata, in vasca andrà più del dovuto." : "La pompa girerà meno per ogni dose.";
-  if (!old) q = title(p) + ": portata di " + mlText(flow) + " al minuto, media di due misure. Se è sbagliata, saranno sbagliate tutte le dosi.";
-  if (!confirmed(d, 1, q, ("Usa " + mlText(flow)).c_str(), big)) return;
+  String q = title(p) + tr(": portata ") + (old ? tr("da ") + mlText(old) + tr(" a ") : tr("di ")) + mlText(flow) + tr(" al minuto. ");
+  q += flow < old ? tr("Ogni dose durerà di più: se la misura è sbagliata, in vasca andrà più del dovuto.") : tr("La pompa girerà meno per ogni dose.");
+  if (!old) q = title(p) + tr(": portata di ") + mlText(flow) + tr(" al minuto, media di due misure. Se è sbagliata, saranno sbagliate tutte le dosi.");
+  const bool odd = flowOdd(flow, expected[p]);
+  if (odd) q += tr(" ATTENZIONE: una pompa ") + model[p] + tr(" dà circa ") + mlText(expected[p]) + tr(" al minuto. Controlla la misura, l'aria nel tubo e il modello scelto.");
+  if (!confirmed(d, 1, q, (tr("Usa ") + mlText(flow)).c_str(), big || odd)) return;
   Care k = care[p]; k.calAt = timeOk ? time(nullptr) : 0;
   if (!saveCfg(p, c)) return bad(BROKEN);
   saveCare(p, k);
@@ -485,8 +496,8 @@ void apiReset() {
   if (run.active && run.p == p) return bad("ferma prima la pompa");
   if (!today(p)) return bad(BROKEN);
   const uint32_t n = counted(led[p], utcMin());
-  if (!confirmed(d, 1, title(p) + ": azzerare il conteggio del blocco? Fra oggi e le ultime 23 ore risultano " + mlText(n) + ". Il liquido già in vasca resta.", "Continua")) return;
-  if (!confirmed(d, 2, "Dopo l'azzeramento potranno uscire altri " + mlText(cfg[p].capUl) + ": " + mlText(n + cfg[p].capUl) + " in tutto. Il programma non cambia.", ("Azzera " + mlText(n)).c_str(), true)) return;
+  if (!confirmed(d, 1, title(p) + tr(": azzerare il conteggio del blocco? Fra oggi e le ultime 23 ore risultano ") + mlText(n) + tr(". Il liquido già in vasca resta."), tr("Continua"))) return;
+  if (!confirmed(d, 2, tr("Dopo l'azzeramento potranno uscire altri ") + mlText(cfg[p].capUl) + ": " + mlText(n + cfg[p].capUl) + tr(" in tutto. Il programma non cambia."), (tr("Azzera ") + mlText(n)).c_str(), true)) return;
   Ledger l = led[p];
   l.usedUl = 0;
   for (uint32_t &x : l.ul) x = 0;
@@ -509,6 +520,24 @@ void apiLook() {
   look[p] = s;
   apiState();
 }
+// Pompa montata. Un modello nuovo azzera la portata: con quella vecchia ogni dose sarebbe sbagliata, e il blocco conta i ml calcolati.
+void apiModel() {
+  JsonDocument d; int p; uint32_t flow; if (!pumpBody(d, p)) return;
+  const String m = d["model"] | "";
+  if (m.length() > 24 || !toUl(d["expected"], flow, FLOW_MAX / 1000.0f)) return bad("richiesta non valida");
+  for (char c : m) if (!isalnum((unsigned char)c) && c != '-' && c != ' ' && c != ':' && c != '.') return bad("sigla non valida");
+  if (run.active && run.p == p) return bad("ferma prima la pompa");
+  Cfg c = cfg[p];
+  if (c.flow && !confirmed(d, 1, title(p) + tr(": pompa ") + (m.length() ? m : String(tr("senza modello"))) + tr(". La taratura si azzera e il programma si spegne: va tarata di nuovo prima di dosare."), tr("Cambia pompa"), true)) return;
+  c.flow = 0; c.on = 0;
+  if (!saveCfg(p, c)) return bad(BROKEN);
+  maNormal[p] = 0; prefs.remove(Key('m', p).k); calReady[p] = false; calFirst[p] = 0;
+  model[p] = m; expected[p] = flow;
+  if (m.length()) prefs.putString(Key('p', p).k, m); else prefs.remove(Key('p', p).k);
+  prefs.putUInt(Key('x', p).k, flow);
+  logf("%s: pompa %s", NAME[p], m.length() ? m.c_str() : tr("senza modello"));
+  apiState();
+}
 // Aggiunge o toglie l'ultima pompa. Contatore e blocco restano in memoria: rimetterla non azzera nulla.
 void apiPumps() {
   JsonDocument d; if (!body(d)) return;
@@ -527,7 +556,7 @@ void apiTests() {
   for (int w = 0; w < W_COUNT; w++) {
     JsonObject o = a.add<JsonObject>();
     const WhatInfo &i = WHAT[w];
-    o["name"] = i.name; o["unit"] = i.unit; o["dec"] = i.dec; o["max"] = i.max; o["every"] = tests.every[w];
+    o["name"] = tr(i.name); o["unit"] = i.unit; o["dec"] = i.dec; o["max"] = i.max; o["every"] = tests.every[w];
     JsonArray rows = o["rows"].to<JsonArray>();
     for (uint32_t k = 0; k < tests.n; k++) if (tests.row[k].what == w) { JsonArray r = rows.add<JsonArray>(); r.add(tests.row[k].at); r.add(serialized(String(tests.row[k].v, (unsigned)i.dec + 1))); }
     int pump = -1, many = 0;
@@ -537,16 +566,16 @@ void apiTests() {
     o["pump"] = pump;
     const bool afr = cfg[pump].kind == K_AFR;
     const float eff = afr ? afrEffect(w) : effect[pump];
-    if (!(litres > 0)) { o["why"] = "Per calcolare il consumo inserisci i litri netti della vasca."; continue; }
-    if (!(eff > 0)) { o["why"] = "Per calcolare il consumo inserisci di quanto 1 ml in 100 litri alza il valore: è scritto in etichetta."; continue; }
+    if (!(litres > 0)) { o["why"] = tr("Per calcolare il consumo inserisci i litri netti della vasca."); continue; }
+    if (!(eff > 0)) { o["why"] = tr("Per calcolare il consumo inserisci di quanto 1 ml in 100 litri alza il valore: è scritto in etichetta."); continue; }
     if (testLast(tests, w, x, y) < 2) continue;
     const float given = mlBetween(hist, HISTN, histSeq, pump, x.at, y.at), use = usePerDay(x, y, given, litres, eff);
-    if (given < 0) { o["why"] = "Non conosco tutte le dosi uscite fra gli ultimi due test: il calcolo parte dal prossimo."; continue; }
-    if (isnan(use)) { o["why"] = "Servono due test distanti fra 1 e 30 giorni."; continue; }
+    if (given < 0) { o["why"] = tr("Non conosco tutte le dosi uscite fra gli ultimi due test: il calcolo parte dal prossimo."); continue; }
+    if (isnan(use)) { o["why"] = tr("Servono due test distanti fra 1 e 30 giorni."); continue; }
     o["use"] = use; o["daily"] = dailyFor(use, cfg[pump].dailyUl / 1000.0f, litres, eff, afr);
     TestRow kx, ky, cx, cy;
-    if (afr && testLast(tests, W_KH, kx, ky) == 2 && testLast(tests, W_CA, cx, cy) == 2 && ky.v < kx.v - .2f && cy.v > cx.v + 10) o["note"] = "Il KH scende mentre il calcio sale: non aumentare, ripeti prima i due test.";
-    else if (afr) o["note"] = w == W_KH ? "Prima di cambiare la dose guarda anche il calcio: il produttore di All-For-Reef indica di regolarsi su quello." : "Il produttore di All-For-Reef indica il calcio come guida per la dose.";
+    if (afr && testLast(tests, W_KH, kx, ky) == 2 && testLast(tests, W_CA, cx, cy) == 2 && ky.v < kx.v - .2f && cy.v > cx.v + 10) o["note"] = tr("Il KH scende mentre il calcio sale: non aumentare, ripeti prima i due test.");
+    else if (afr) o["note"] = w == W_KH ? tr("Prima di cambiare la dose guarda anche il calcio: il produttore di All-For-Reef indica di regolarsi su quello.") : tr("Il produttore di All-For-Reef indica il calcio come guida per la dose.");
   }
   sendJson(200, d);
 }
@@ -562,7 +591,7 @@ void apiTestAdd() {
     const float v = d["value"] | -1.0f;
     if (!(v >= 0 && v <= WHAT[w].max)) return bad("valore non credibile: controlla l'unità di misura");
     TestRow x, y;
-    if (testLast(t, w, x, y) && y.v > 0 && fabsf(v - y.v) > y.v * .25f && !confirmed(d, 1, String(WHAT[w].name) + ": " + String(v, (unsigned)WHAT[w].dec) + " " + WHAT[w].unit + ", l'ultima volta era " + String(y.v, (unsigned)WHAT[w].dec) + ". È una differenza grande: il valore è giusto?", "Sì, salva")) return;
+    if (testLast(t, w, x, y) && y.v > 0 && fabsf(v - y.v) > y.v * .25f && !confirmed(d, 1, String(tr(WHAT[w].name)) + ": " + String(v, (unsigned)WHAT[w].dec) + " " + WHAT[w].unit + tr(", l'ultima volta era ") + String(y.v, (unsigned)WHAT[w].dec) + tr(". È una differenza grande: il valore è giusto?"), tr("Sì, salva"))) return;
     testAdd(t, w, v, time(nullptr));
   }
   if (prefs.putBytes("tests", &t, sizeof t) != sizeof t) return bad(BROKEN);
@@ -574,7 +603,7 @@ void testTick() {
   for (int w = 0; w < W_COUNT && timeOk; w++) {
     TestRow x, y;
     const bool any = testLast(tests, w, x, y);
-    alertWhile(due[w], tests.every[w] && any && time(nullptr) - y.at > tests.every[w] * 86400u, 24, "%s: è ora di rifare il test, l'ultimo è di %lu giorni fa", WHAT[w].name, any ? (uint32_t)(time(nullptr) - y.at) / 86400 : 0);
+    alertWhile(due[w], tests.every[w] && any && time(nullptr) - y.at > tests.every[w] * 86400u, 24, "%s: è ora di rifare il test, l'ultimo è di %lu giorni fa", tr(WHAT[w].name), any ? (uint32_t)(time(nullptr) - y.at) / 86400 : 0);
   }
 }
 
@@ -597,6 +626,7 @@ void routes() {
   server.on("/api/reset", HTTP_POST, apiReset);
   server.on("/api/tank", HTTP_POST, apiTank);
   server.on("/api/look", HTTP_POST, apiLook);
+  server.on("/api/model", HTTP_POST, apiModel);
   server.on("/api/pumps", HTTP_POST, apiPumps);
   server.on("/api/litres", HTTP_POST, [] {
     JsonDocument d; if (!body(d)) return;
@@ -610,13 +640,13 @@ void routes() {
   server.on("/api/service", HTTP_POST, [] {
     JsonDocument d; int p; if (!pumpBody(d, p)) return;
     if (run.active) return bad("una pompa è già in funzione");
-    if (!confirmed(d, 1, title(p) + ": gira 60 secondi e questi ml non vengono contati nel blocco. Metti l'uscita del tubo nel misurino, non in vasca. Per tarare, il tubo deve essere già pieno.", "Tubo nel misurino, avvia", true)) return;
+    if (!confirmed(d, 1, title(p) + tr(": gira 3 minuti e questi ml non vengono contati nel blocco. Metti l'uscita del tubo in un bicchiere graduato, non in vasca. Per tarare, il tubo deve essere già pieno."), tr("Tubo nel bicchiere, avvia"), true)) return;
     calReady[p] = false; maRun[p] = 0;
     done(startRun(p, 0, CAL_MS, 0, true));
   });
   server.on("/api/stop", HTTP_POST, [] {  // senza password: fermare deve riuscire sempre
     if (!server.hasHeader("X-Coralchemy")) return sendJson(403, "{\"error\":\"manca X-Coralchemy\"}");
-    endRun("comando", true);
+    endRun(tr("comando"), true);
     apiState();
   });
   server.on("/api/clear", HTTP_POST, [] {
@@ -657,7 +687,7 @@ void setup() {
   if (!prefs.begin("doser", false)) logf("memoria non disponibile");
   np = constrain(prefs.getInt("np", np), 1, MAXP);
   litres = prefs.getFloat("litres", litres);
-  for (int p = 0; p < MAXP; p++) { effect[p] = prefs.getFloat(Key('e', p).k, 0); if (!(effect[p] >= 0 && effect[p] <= 1000)) effect[p] = 0; maNormal[p] = prefs.getFloat(Key('m', p).k, 0); look[p] = prefs.getString(Key('v', p).k, ""); }
+  for (int p = 0; p < MAXP; p++) { effect[p] = prefs.getFloat(Key('e', p).k, 0); if (!(effect[p] >= 0 && effect[p] <= 1000)) effect[p] = 0; maNormal[p] = prefs.getFloat(Key('m', p).k, 0); look[p] = prefs.getString(Key('v', p).k, ""); model[p] = prefs.getString(Key('p', p).k, ""); expected[p] = prefs.getUInt(Key('x', p).k, 0); }
   if (prefs.getBytesLength("tests") == sizeof tests) prefs.getBytes("tests", &tests, sizeof tests);
   if (!testsOk(tests)) { logf("registro dei test illeggibile, azzerato"); tests = Tests{}; }
 
@@ -677,9 +707,9 @@ void setup() {
   storeAdd(sensCopy);
   nodeListen(LAMP_TOPIC, lampTake);
   NodeConfig c;
-  c.host = "coralchemy-doser"; c.title = "Dosatore"; c.ap = "Coralchemy Doser"; c.node = "doser"; c.fw = FW; c.password = AP_PASS; c.tz = TZ_RULE; c.mini = PAGE;
+  c.host = "coralchemy-doser"; c.title = "Dosatore"; c.ap = "Coralchemy Doser"; c.node = "doser"; c.fw = FW; c.lang = DEVICE_LANG; c.words = EN; c.nWords = sizeof EN / sizeof *EN; c.password = AP_PASS; c.tz = TZ_RULE; c.mini = PAGE;
   c.uiUrl = UI_URL; c.mqttUri = MQTT_URI; c.notifyUrl = NOTIFY_URL;
-  c.beforeRestart = [] { endRun("riavvio", true); pumpsOff(); };
+  c.beforeRestart = [] { endRun(tr("riavvio"), true); pumpsOff(); };
   c.busy = [] { return run.active; };
   nodeBegin(c);
   if (xTaskCreate(stopTask, "stop", 6144, nullptr, 2, nullptr) != pdPASS) logf("arresto rapido non disponibile");
@@ -748,14 +778,14 @@ void doseTick() {
     const uint32_t slot = takeSlot(cfg[p], l, localMin(), missed);
     if (missed) {
       const uint32_t days = l.lastAt ? (time(nullptr) - l.lastAt) / 86400 : 0;
-      notify("%s: %lu dosi saltate, non vengono recuperate%s", NAME[p], missed, days >= 3 && isCarbon(cfg[p].kind) ? ". Carbonio fermo da giorni: valuta di ripartire da metà dose" : "");
+      notify("%s: %lu dosi saltate, non vengono recuperate%s", NAME[p], missed, days >= 3 && isCarbon(cfg[p].kind) ? tr(". Carbonio fermo da giorni: valuta di ripartire da metà dose") : "");
       if (!saveLed(p, l)) led[p] = l;
     }
     if (!slot) continue;
     const uint32_t ul = perDose(cfg[p]);
     if (const char *e = startRun(p, ul, doseMs(ul, cfg[p].flow), slot, false)) {
       led[p].lastSlot = slot;
-      notify("%s: dose saltata, %s", NAME[p], e);
+      notify("%s: dose saltata, %s", NAME[p], tr(e));
     }
   }
 }
@@ -784,7 +814,7 @@ void statusTick() {
 void loop() {
   static uint32_t fast, slow, minute;
   if (run.active && timerDone) endRun("", false);
-  if (stopNow) { endRun("arresto immediato", true); stopNow = false; }
+  if (stopNow) { endRun(tr("arresto immediato"), true); stopNow = false; }
   nodeLoop();
   if (millis() - fast >= 100) { fast = millis(); currentTick(); }
   if (millis() - slow >= 1000) { slow = millis(); doseTick(); faultTick(); statusTick(); sensTick(); }

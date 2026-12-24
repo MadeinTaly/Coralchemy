@@ -18,6 +18,7 @@
 #include <mqtt_client.h>
 #include "link.h"
 #include "ring.h"
+#include "words.h"
 
 struct NodeConfig {
   const char *host = "coralchemy-node", *title = "Nodo", *fw = "0";  // title: nome mostrato, massimo 19 byte
@@ -34,6 +35,8 @@ struct NodeConfig {
   const char *nvs = "node";          // chiavi usate: ssid, pass, uiurl, ch
   int txPower = -1;                  // wifi_power_t; -1 = predefinita
   int offlineRestartMin = 0;         // riavvio dopo tanti minuti senza rete e senza nessuno sul portale; 0 = mai
+  const char *lang = "it";          // it, en, de, fr, es; quella scelta dalla pagina vince
+  const Word *words = nullptr; int nWords = 0;  // testi inglesi del nodo
   void (*beforeRestart)() = nullptr;
   bool (*busy)() = nullptr;          // true = non riavviare adesso
 };
