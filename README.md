@@ -7,8 +7,11 @@
 Dosing pumps and pH/temperature probes for reef aquariums, on ESP32-C3. Each device works on its own; together they share
 their state over ESP-NOW and Wi-Fi at the same time.
 
-**[Try the demo](https://madeintaly.github.io/Coralchemy/)**: the real interfaces with simulated data, faults included.
-Interface, code comments and messages are in Italian.
+**[Open the playground](https://madeintaly.github.io/Coralchemy/playground/)**: the real interface and the real dosing rules, compiled from the firmware to WebAssembly,
+on a simulated tank. Speed up time, cut the power, set the clock wrong, block a pump, and watch what really reaches the tank.
+
+Pages in English, Italian, German, French and Spanish. Alerts and confirmations from the device are in Italian or English.
+Code comments are in Italian.
 
 > **Status: not yet proven on hardware.** Everything below has been tested in simulation only. Do the first runs with water
 > and a measuring cylinder, outside the tank.
@@ -19,11 +22,12 @@ Interface, code comments and messages are in Italian.
 - **A hard limit per pump**, valid for the calendar day and for any 23 hours, kept across restarts. Every dose is recorded
   before the pump starts: a power cut can give less, never more. Missed doses are never made up.
 - Changes that affect what reaches the tank need a confirmation enforced by the firmware; resetting the count needs two.
-- Guided calibration: a first or very different result must be repeated within 10 %. A reminder arrives after 30 days.
+- Guided calibration over 3 minutes: a first result, or one more than 10 % off, must be repeated within 10 %. A reminder arrives after 30 days.
 - Current sensing detects a blocked, disconnected or shorted pump. The normal current of each pump is learned during calibration. The BOOT button stops the pumps even if the network hangs.
 - Water test log: enter KH, calcium, magnesium, nitrate and phosphate. It works out the daily
   consumption of KH, calcium and magnesium and suggests a dose. It never changes the dose by itself.
 - Estimated bottle level, alerts through any endpoint that accepts `{"text","topic"}`.
+- Pump models: pick yours, and a calibration far from its nominal flow rate is questioned. Pumps faster than 20 ml/min are refused.
 - Product showcase: pick a known supplement or carbon source, vodka included, and its type and the maker's maximum are filled in.
 - Configurable look: bottle, illustration, pump cover and colours, or a photo of your own label. Live preview, saved from the page or from a
   [YAML file](docs/pumps.yaml). Drawing only: it cannot change doses or limits.
@@ -107,5 +111,6 @@ toolchain folder, `~/.cache/coralchemy-tools` or `CORALCHEMY_TOOLS`, with: `cxx`
 |---|---|
 | `doser/`, `probes/` | firmware of the doser and of the probes |
 | `node/` | shared base: Wi-Fi, setup portal, updates, alerts, history, links between devices |
-| `ui/`, `demo/` | full interfaces and their demo |
+| `ui/`, `ui/lang/` | full interfaces and their translations |
+| `demo/`, `playground/` | the interfaces on simulated devices; `playground/build.sh` compiles the dosing rules for the browser |
 | `sim/`, `test/` | simulated house and rule tests |

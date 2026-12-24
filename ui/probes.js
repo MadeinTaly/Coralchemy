@@ -1,7 +1,8 @@
 // Interfaccia completa delle sonde. La carica il loader di "/" sull'ESP; se non arriva, l'ESP passa a /mini.
-(() => {
+(async () => {
 'use strict';
 const BASE = (document.currentScript?.src || '').replace(/[^/]*$/, '');
+const { t: tr, T, loc, tag, dom, follow, keep, picker, boot } = await import((BASE || './') + 'i18n.js'); await boot();
 const CSS = `
 @font-face{font-family:Forum;src:url(${BASE}fonts/forum-400.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Alegreya Sans";font-weight:400;src:url(${BASE}fonts/alegreya-sans-400.woff2) format("woff2");font-display:swap;size-adjust:108%}
@@ -22,7 +23,7 @@ h1{font-size:clamp(2.1rem,6vw,3.6rem);margin:1.1rem 0 .3rem;max-width:22ch;text-
 main{max-width:80rem;margin:1.5rem auto 0;padding:0 1.25rem calc(2rem + env(safe-area-inset-bottom))}.cards{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));align-items:start}
 .c{background:var(--sf);border:1px solid var(--bd);border-radius:24px;padding:1.4rem}
 .big{font:400 2.6rem/1.1 Forum,Georgia,serif;font-variant-numeric:tabular-nums}.bar{height:.7rem;border-radius:1rem;background:var(--soft);position:relative;margin:.7rem 0 .3rem}.bar i{position:absolute;inset:0 auto 0 0;border-radius:1rem;background:var(--ok);transition:width .6s}.bar[data-h="1"] i{background:var(--warn)}.bar[data-h="2"] i{background:var(--bad)}
-.b{font-weight:700;min-height:3rem;padding:.45rem 1.15rem;border:1px solid var(--bd);border-radius:.9rem;background:var(--soft);color:var(--ink)}.pr{background:var(--acc);color:var(--on);border-color:transparent}.wide{width:100%;margin-top:.7rem}
+.lng{justify-content:center!important;color:var(--mut);margin-top:1.4rem}.b{font-weight:700;min-height:3rem;padding:.45rem 1.15rem;border:1px solid var(--bd);border-radius:.9rem;background:var(--soft);color:var(--ink)}.pr{background:var(--acc);color:var(--on);border-color:transparent}.wide{width:100%;margin-top:.7rem}
 .offline #p,.offline #sc,.offline .cards,.offline .bd{filter:grayscale(1);opacity:.6}
 #nd{display:grid;gap:.6rem;margin-top:.8rem}#nd a{display:block;padding:.8rem 1.1rem;background:var(--bg);border:1px solid var(--bd);border-left:6px solid var(--ok);border-radius:18px;color:inherit;text-decoration:none}#nd a[data-v="1"]{border-left-color:var(--warn)}#nd a[data-v="2"]{border-left-color:var(--bad)}#nd a.old{opacity:.55;border-left-color:var(--mut)}#nd b,#nd span{display:block}#nd span{color:var(--mut)}
 .m{color:var(--mut)}.warn{color:var(--warn);font-weight:700}.msg:empty{display:none}.msg{color:var(--bad);font-weight:700}.msg.ok{color:#7fdcae}#msg{margin:0 0 .8rem;padding:.7rem 1rem;background:var(--sf);border-radius:1rem}
@@ -51,18 +52,18 @@ const HTML = `<header class="sea" id="sea"><div class="in"><div class="top"><spa
 <dialog class="sheet" id="cd" aria-labelledby="ct"><div class="hd"><div><h2 id="ct">Taratura del pH</h2><button class="b" id="cc">Annulla</button></div><p class="msg" data-msg role="alert"></p></div><div class="bd"><ol class="st" id="cg"></ol><p id="cx"></p><div class="live" id="lv"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="33"/><circle cx="40" cy="40" r="33" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 40 40)"/></svg><div><div class="big" id="lb"></div><p id="lt" role="status"></p></div></div><label id="bl">pH scritto sulla busta<input id="bp" type="text" inputmode="decimal"></label><button class="b pr wide" id="cn"></button><p class="m" id="cm"></p></div></dialog>
 <dialog id="ask" aria-labelledby="at" aria-describedby="aq"><h2 id="at"></h2><p id="aq"></p><div class="bs"><button class="b" id="no">Annulla</button><button class="b pr" id="yes"></button></div></dialog>`;
 
-const $ = s => document.querySelector(s), num = (v, d = 2) => v == null ? '—' : v.toLocaleString('it', { minimumFractionDigits: d, maximumFractionDigits: d });
+const $ = s => document.querySelector(s), num = (v, d = 2) => v == null ? '—' : v.toLocaleString(tag(), { minimumFractionDigits: d, maximumFractionDigits: d });
 // Virgola e punto accettati; vuoto o testo = null.
 const dec = e => { const s = e.value.trim().replace(',', '.'); return /^-?\d+(\.\d+)?$/.test(s) ? +s : null; };
-const ago = s => s < 90 ? s + ' s' : s < 5400 ? Math.round(s / 60) + ' min' : s < 172800 ? Math.round(s / 3600) + ' ore' : Math.round(s / 86400) + ' giorni';
-const two = n => String(n).padStart(2, '0'), when = t => new Date(t * 1000).toLocaleString('it', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-const HEALTH = ['Sonda in buono stato', 'Sonda da tenere d\'occhio', 'Sonda da cambiare'], INPUT = ['Temperatura', 'pH', 'Libero', 'Riferimento'];
+const ago = s => s < 90 ? s + ' s' : s < 5400 ? Math.round(s / 60) + tr(' min') : s < 172800 ? Math.round(s / 3600) + tr(' ore') : Math.round(s / 86400) + tr(' giorni');
+const two = n => String(n).padStart(2, '0'), when = t => new Date(t * 1000).toLocaleString(tag(), { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const HEALTH = [tr('Sonda in buono stato'), tr('Sonda da tenere d\'occhio'), tr('Sonda da cambiare')], INPUT = [tr('Temperatura'), 'pH', tr('Libero'), tr('Riferimento')];
 let S, fails = 0, okAt = 0, sel = -1, ser = null, cx = null, logFirst = 0; const dirty = new Set();
 const down = () => fails > 1, clock = () => { const d = new Date(okAt); return two(d.getHours()) + ':' + two(d.getMinutes()); };
 
 function ask(j) {
   const a = $('#ask'), y = $('#yes');
-  a.className = j.serious ? 'hard' : ''; $('#at').textContent = j.serious ? 'Attenzione' : 'Confermi?'; $('#aq').textContent = j.question; y.textContent = j.action || 'Procedi';
+  a.className = j.serious ? 'hard' : ''; $('#at').textContent = j.serious ? tr('Attenzione') : tr('Confermi?'); $('#aq').textContent = j.question; y.textContent = j.action || tr('Procedi');
   y.disabled = !!j.serious; const t = j.serious && setTimeout(() => y.disabled = false, 2000);  // non si accetta con un doppio tocco
   a.returnValue = ''; a.showModal(); $('#no').focus();
   return new Promise(r => a.onclose = () => { clearTimeout(t); r(a.returnValue == 'yes'); });
@@ -75,21 +76,21 @@ async function post(u, b = {}, okText = '') {
       const r = await fetch(u, { method: 'POST', headers: { 'X-Coralchemy': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(b) }), t = await r.text(); let j = {};
       try { j = JSON.parse(t); } catch (e) { /* risposta non JSON: si mostra il testo */ }
       if (r.status == 409 && j.confirm > (b.confirm || 0)) { if (!await ask(j)) return false; b.confirm = j.confirm; continue; }
-      if (!r.ok) throw Error(j.error || (r.status == 401 ? 'Password richiesta: utente admin' : t || 'Errore ' + r.status));
+      if (!r.ok) throw Error(j.error || (r.status == 401 ? tr('Password richiesta: utente admin') : t || tr('Errore ') + r.status));
       break;
     }
     await load(); say(okText, true); return true;
-  } catch (e) { const t = e instanceof TypeError ? 'Sonde non raggiungibili: comando non confermato' : e.message; say(t[0].toUpperCase() + t.slice(1)); return false; }
+  } catch (e) { const t = e instanceof TypeError ? tr('Sonde non raggiungibili: comando non confermato') : e.message; say(t[0].toUpperCase() + t.slice(1)); return false; }
 }
-function need(e, what, empty) { const v = dec(e); if (v == null && !(empty && !e.value.trim())) { say('Scrivi un numero: ' + what); e.focus(); return undefined; } return v; }
+function need(e, what, empty) { const v = dec(e); if (v == null && !(empty && !e.value.trim())) { say(tr('Scrivi un numero: ') + what); e.focus(); return undefined; } return v; }
 
 // ---------- pagina ----------
 const tuning = p => S.cal.on && p.key == 'ph';
-function note(p) { return tuning(p) ? 'In taratura: gli altri non la vedono' : !p.on ? 'Monitoraggio spento' : !S.adc ? 'Non disponibile' : p.fault || p.value == null ? 'Sonda staccata o guasta' : p.alarm > 0 ? 'Troppo alto' : p.alarm < 0 ? 'Troppo basso' : trend(p); }
+function note(p) { return tuning(p) ? tr('In taratura: gli altri non la vedono') : !p.on ? tr('Monitoraggio spento') : !S.adc ? tr('Non disponibile') : p.fault || p.value == null ? tr('Sonda staccata o guasta') : p.alarm > 0 ? tr('Troppo alto') : p.alarm < 0 ? tr('Troppo basso') : trend(p); }
 function trend(p) {  // confronto con un'ora fa
   const c = ser ? ser.cols.indexOf(p.key) : -1; if (c < 0) return '';
   const now = S.now || Date.now() / 1000, old = ser.rows.filter(r => r[c + 1] != null && r[0] <= now - 3300 && r[0] > now - 5400).at(-1); if (!old) return '';
-  const d = p.value - old[c + 1], tiny = p.key == 'ph' ? .03 : .15; return Math.abs(d) < tiny ? 'Stabile nell\'ultima ora' : `${d > 0 ? 'Sale' : 'Scende'}: ${d > 0 ? '+' : '−'}${num(Math.abs(d), p.dec)} in un'ora`;
+  const d = p.value - old[c + 1], tiny = p.key == 'ph' ? .03 : .15; return Math.abs(d) < tiny ? tr('Stabile nell\'ultima ora') : T`${d > 0 ? tr('Sale') : tr('Scende')}: ${d > 0 ? '+' : '−'}${num(Math.abs(d), p.dec)} in un'ora`;
 }
 
 // ---------- sonde in 3D ----------
@@ -134,12 +135,12 @@ function draw() {
     const c = ser ? ser.cols.indexOf(p.key) : -1; u.querySelector('.sp path').setAttribute('d', c < 0 ? '' : line(c, 300, 5, 45).d);
   });
   const bad = S.probes.find(p => p.on && !tuning(p) && (p.fault || p.value == null)), al = S.probes.find(p => p.on && p.alarm), C = S.cal;
-  $('#hl').textContent = off ? `Nessun contatto dalle ${clock()}` : !S.adc ? 'Il convertitore non risponde' : bad ? `${bad.name}: sonda da controllare` : C.on ? 'Taratura in corso' : al ? `${al.name} ${al.alarm > 0 ? 'troppo alto' : 'troppo basso'}` : S.probes.every(p => !p.on) ? 'Monitoraggio spento' : 'Tutto nella norma';
-  $('#sub').textContent = off ? 'I valori sono quelli dell\'ultimo contatto.' : !S.adc ? 'Controlla i fili dell\'ADS1115: riprova da solo ogni 10 secondi.' : bad ? 'Controlla cavo e connettore della sonda.' : !S.probes.some(p => p.lo != null || p.hi != null) ? 'Nessuna soglia impostata: tocca un valore per ricevere avvisi.' : '';
-  $('#sea').classList.toggle('ko', off || !S.adc || !!bad); document.body.classList.toggle('offline', off); $('#st').textContent = S.time_ok ? S.time : 'Ora sconosciuta'; $('#fw').textContent = 'Firmware ' + S.fw;
-  $('#sl').textContent = `Pendenza ${num(C.slope, 0)}%`; const b = $('#sb'); b.dataset.h = C.health; b.firstChild.style.width = Math.max(4, Math.min(100, C.slope)) + '%'; $('#sh').textContent = HEALTH[C.health]; $('#sh').className = C.health ? 'warn' : '';
-  $('#sd').textContent = (C.days == null ? 'Data dell\'ultima taratura sconosciuta.' : C.days == 0 ? 'Tarata oggi.' : `Tarata ${C.days == 1 ? 'ieri' : C.days + ' giorni fa'}.`) + (C.days > C.remind ? ' È ora di rifarla.' : '') + ` Scarto a pH 7: ${num(C.offset, 0)} mV.`; $('#sd').className = C.days > C.remind ? 'warn' : 'm'; $('#cgo').textContent = C.on ? 'Continua la taratura' : 'Tara la sonda';
-  $('#vt').innerHTML = S.v.map((v, i) => `<tr><td>A${i} ${INPUT[i]}<td>${v == null ? '—' : num(v, 4) + ' V'}<td>${S.span[i] == null ? '—' : num(S.span[i] * 1000, 1) + ' mV'}`).join(''); $('#dg').textContent = `Oscillazione degli ultimi 30 secondi. Segnale WiFi ${S.rssi} dBm. Accesa da ${ago(S.uptime_s)}.`;
+  $('#hl').textContent = off ? T`Nessun contatto dalle ${clock()}` : !S.adc ? tr('Il convertitore non risponde') : bad ? T`${bad.name}: sonda da controllare` : C.on ? tr('Taratura in corso') : al ? `${al.name} ${al.alarm > 0 ? tr('troppo alto') : tr('troppo basso')}` : S.probes.every(p => !p.on) ? tr('Monitoraggio spento') : tr('Tutto nella norma');
+  $('#sub').textContent = off ? tr('I valori sono quelli dell\'ultimo contatto.') : !S.adc ? tr('Controlla i fili dell\'ADS1115: riprova da solo ogni 10 secondi.') : bad ? tr('Controlla cavo e connettore della sonda.') : !S.probes.some(p => p.lo != null || p.hi != null) ? tr('Nessuna soglia impostata: tocca un valore per ricevere avvisi.') : '';
+  $('#sea').classList.toggle('ko', off || !S.adc || !!bad); document.body.classList.toggle('offline', off); $('#st').textContent = S.time_ok ? S.time : tr('Ora sconosciuta'); $('#fw').textContent = 'Firmware ' + S.fw;
+  $('#sl').textContent = T`Pendenza ${num(C.slope, 0)}%`; const b = $('#sb'); b.dataset.h = C.health; b.firstChild.style.width = Math.max(4, Math.min(100, C.slope)) + '%'; $('#sh').textContent = HEALTH[C.health]; $('#sh').className = C.health ? 'warn' : '';
+  $('#sd').textContent = (C.days == null ? tr('Data dell\'ultima taratura sconosciuta.') : C.days == 0 ? tr('Tarata oggi.') : T`Tarata ${C.days == 1 ? tr('ieri') : T`${C.days} giorni fa`}.`) + (C.days > C.remind ? tr(' È ora di rifarla.') : '') + T` Scarto a pH 7: ${num(C.offset, 0)} mV.`; $('#sd').className = C.days > C.remind ? 'warn' : 'm'; $('#cgo').textContent = C.on ? tr('Continua la taratura') : tr('Tara la sonda');
+  $('#vt').innerHTML = S.v.map((v, i) => `<tr><td>A${i} ${INPUT[i]}<td>${v == null ? '—' : num(v, 4) + ' V'}<td>${S.span[i] == null ? '—' : num(S.span[i] * 1000, 1) + ' mV'}`).join(''); $('#dg').textContent = T`Oscillazione degli ultimi 30 secondi. Segnale WiFi ${S.rssi} dBm. Accesa da ${ago(S.uptime_s)}.`;
   const e = $('#vf').elements; for (const k of ['v7', 'v4', 'toff']) set(e[k], num(C[k], k == 'toff' ? 2 : 4));
   feed(); nodes(); if ($('#pd').open) panel(); if ($('#cd').open) { guide(); feed(); } if (!off) document.querySelectorAll('[data-cmd]').forEach(x => x.disabled = false); else document.querySelectorAll('[data-cmd],#cn').forEach(x => x.disabled = true); if (!S.adc) $('#cgo').disabled = true;
 }
@@ -147,7 +148,7 @@ const set = (el, v) => { if (!dirty.has(el) && document.activeElement != el) el.
 function nodes() {
   const g = $('#nd'), N = (S.nodes || []).filter(n => /^(\d{1,3}\.){3}\d{1,3}$/.test(n.ip)); $('#n0').hidden = N.length > 0;
   while (g.children.length > N.length) g.lastChild.remove(); while (g.children.length < N.length) g.insertAdjacentHTML('beforeend', '<a><b></b><span></span><span></span></a>');
-  N.forEach((n, i) => { const e = g.children[i], old = n.age_s > 60, [t, s, w] = e.children; if (n.ip == '0.0.0.0') e.removeAttribute('href'); else e.href = `http://${n.ip}/`; e.className = old ? 'old' : ''; e.dataset.v = n.level; t.textContent = n.title || n.node; s.textContent = old ? 'Nessun contatto da ' + ago(n.age_s) : n.text || ['Tutto a posto', 'Da controllare', 'Problema'][n.level] || ''; w.textContent = old ? '' : { radio: 'Collegato via radio', wifi: 'Collegato via WiFi', entrambe: 'Collegato via radio e WiFi' }[n.via] || ''; });
+  N.forEach((n, i) => { const e = g.children[i], old = n.age_s > 60, [t, s, w] = e.children; if (n.ip == '0.0.0.0') e.removeAttribute('href'); else e.href = `http://${n.ip}/`; e.className = old ? 'old' : ''; e.dataset.v = n.level; t.textContent = n.title || n.node; s.textContent = old ? tr('Nessun contatto da ') + ago(n.age_s) : n.text || [tr('Tutto a posto'), tr('Da controllare'), tr('Problema')][n.level] || ''; w.textContent = old ? '' : { radio: tr('Collegato via radio'), wifi: tr('Collegato via WiFi'), entrambe: tr('Collegato via radio e WiFi') }[n.via] || ''; });
 }
 
 // ---------- grafico e soglie ----------
@@ -166,57 +167,57 @@ function panel() {
 }
 function explain() {
   const p = S.probes[sel], e = $('#f').elements, lo = dec(e.lo), hi = dec(e.hi), m = dec(e.minutes), h = dec(e.hyst), u = p.unit ? ' ' + p.unit : '';
-  $('#ex').textContent = lo == null && hi == null ? 'Nessun avviso sui valori. Se la sonda si guasta ti avviso comunque.' : m == null || h == null ? 'Completa margine e minuti.' : `Avviso se ${[lo != null && `scende sotto ${num(lo)}${u}`, hi != null && `sale sopra ${num(hi)}${u}`].filter(Boolean).join(' o ')} per ${m} minuti di fila. ` + (h ? `Rientra con ${num(h)}${u} di margine.` : '');
+  $('#ex').textContent = lo == null && hi == null ? tr('Nessun avviso sui valori. Se la sonda si guasta ti avviso comunque.') : m == null || h == null ? tr('Completa margine e minuti.') : T`Avviso se ${[lo != null && T`scende sotto ${num(lo)}${u}`, hi != null && T`sale sopra ${num(hi)}${u}`].filter(Boolean).join(' o ')} per ${m} minuti di fila. ` + (h ? T`Rientra con ${num(h)}${u} di margine.` : '');
 }
 function chart() {
   const p = S.probes[sel], svg = $('#cs'), w = svg.clientWidth, H = 230, c = ser ? ser.cols.indexOf(p.key) : -1, lim = [p.lo, p.hi].filter(v => v != null), L = c < 0 ? { pts: [] } : line(c, w - 6, 12, H, 46, lim), u = p.unit ? ' ' + p.unit : '';
-  if (L.pts.length < 2) { svg.innerHTML = ''; svg.style.height = 0; $('#mm').textContent = ''; $('#cr').textContent = 'Ancora pochi dati: il grafico si riempie con un punto ogni 10 minuti.'; return; }
+  if (L.pts.length < 2) { svg.innerHTML = ''; svg.style.height = 0; $('#mm').textContent = ''; $('#cr').textContent = tr('Ancora pochi dati: il grafico si riempie con un punto ogni 10 minuti.'); return; }
   let o = ''; for (let i = 0; i < 4; i++) { const v = L.lo + (L.hi - L.lo) * (i + .5) / 4, y = L.y(v); o += `<line class="g" x1="46" x2="${w - 6}" y1="${y}" y2="${y}"/><text x="40" y="${y + 4}" text-anchor="end">${num(v, p.dec)}</text>`; }
   const step = L.t1 - L.t0 > 90000 ? (w < 480 ? 86400 : 43200) : 21600, off = new Date(L.t1 * 1000).getTimezoneOffset() * 60;
-  for (let t = Math.ceil((L.t0 - off) / step) * step + off; t <= L.t1; t += step) { const x = L.x(t); o += `<line class="g" x1="${x}" x2="${x}" y1="12" y2="${H}"/>`; if (x < w - 44) o += `<text x="${x + 4}" y="${H + 17}">${(t - off) % 86400 ? new Date(t * 1000).toLocaleTimeString('it', { hour: '2-digit', minute: '2-digit' }) : new Date(t * 1000).toLocaleDateString('it', { weekday: 'short', day: 'numeric' })}</text>`; }
+  for (let t = Math.ceil((L.t0 - off) / step) * step + off; t <= L.t1; t += step) { const x = L.x(t); o += `<line class="g" x1="${x}" x2="${x}" y1="12" y2="${H}"/>`; if (x < w - 44) o += `<text x="${x + 4}" y="${H + 17}">${(t - off) % 86400 ? new Date(t * 1000).toLocaleTimeString(tag(), { hour: '2-digit', minute: '2-digit' }) : new Date(t * 1000).toLocaleDateString(tag(), { weekday: 'short', day: 'numeric' })}</text>`; }
   for (const v of lim) o += `<line class="lm" x1="46" x2="${w - 6}" y1="${L.y(v)}" y2="${L.y(v)}"/>`;
   svg.innerHTML = o + `<path class="ln" d="${L.d}"/><line class="cu" y1="12" y2="${H}" visibility="hidden"/>`; svg.style.height = H + 24 + 'px'; svg.setAttribute('viewBox', `0 0 ${w} ${H + 24}`);
-  const vs = L.pts.map(q => q[c + 1]); $('#mm').textContent = `Minimo ${num(Math.min(...vs), p.dec)}, media ${num(vs.reduce((a, b) => a + b) / vs.length, p.dec)}, massimo ${num(Math.max(...vs), p.dec)}${u}.` + (lim.length ? ' Tratteggio: soglie.' : '');
+  const vs = L.pts.map(q => q[c + 1]); $('#mm').textContent = `Minimo ${num(Math.min(...vs), p.dec)}, media ${num(vs.reduce((a, b) => a + b) / vs.length, p.dec)}, massimo ${num(Math.max(...vs), p.dec)}${u}.` + (lim.length ? tr(' Tratteggio: soglie.') : '');
   const show = i => { cx = Math.max(0, Math.min(L.pts.length - 1, i)); const q = L.pts[cx], x = L.x(q[0]), l = svg.querySelector('.cu'); l.setAttribute('x1', x); l.setAttribute('x2', x); l.setAttribute('visibility', 'visible'); $('#cr').textContent = `${when(q[0])}: ${num(q[c + 1], p.dec)}${u}`; };
   svg.onpointermove = svg.onpointerdown = e => { const X = e.clientX - svg.getBoundingClientRect().left; let b = 0; L.pts.forEach((q, i) => { if (Math.abs(L.x(q[0]) - X) < Math.abs(L.x(L.pts[b][0]) - X)) b = i; }); show(b); };
   svg.onkeydown = e => { const m = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (m) { e.preventDefault(); show(cx + m); } }; show(cx == null ? L.pts.length - 1 : cx);
 }
 
 // ---------- taratura guidata ----------
-const STEPS = ['Prepara la sonda', 'Prima busta', 'Seconda busta', 'Controlla e salva'];
+const STEPS = [tr('Prepara la sonda'), tr('Prima busta'), tr('Seconda busta'), tr('Controlla e salva')];
 let last = -1;
 function guide() {
   const C = S.cal, k = !C.on ? 0 : !C.points[0].ok ? 1 : !C.points[1].ok ? 2 : 3, b = $('#cn'), full = Math.min(1, C.samples / 30), inp = $('#bp'), ph = S.probes.find(p => p.key == 'ph');
   if (k != last) { last = k; inp.value = k == 1 ? '7' : k == 2 ? '10' : ''; $('#cg').innerHTML = STEPS.map((t, i) => `<li class="${i == k ? 'cu' : i < k ? 'ok' : ''}"><i>${i < k ? '✓' : i + 1}</i>${t}</li>`).join(''); }
-  $('#cx').textContent = ['Ti servono due buste di soluzione tampone, di solito pH 7 e pH 10, e acqua per sciacquare. Dura circa 5 minuti. Le pompe del dosatore non dipendono da questa sonda.', 'Sciacqua la sonda, scuotila senza strofinare il bulbo e mettila nella prima busta. Aspetta che la lettura si fermi.', 'Sciacqua di nuovo la sonda e mettila nella seconda busta.', 'Le due letture sono registrate. Salva, poi rimetti la sonda in vasca.'][k];
+  $('#cx').textContent = [tr('Ti servono due buste di soluzione tampone, di solito pH 7 e pH 10, e acqua per sciacquare. Dura circa 5 minuti. Le pompe del dosatore non dipendono da questa sonda.'), tr('Sciacqua la sonda, scuotila senza strofinare il bulbo e mettila nella prima busta. Aspetta che la lettura si fermi.'), tr('Sciacqua di nuovo la sonda e mettila nella seconda busta.'), tr('Le due letture sono registrate. Salva, poi rimetti la sonda in vasca.')][k];
   $('#lv').hidden = k != 1 && k != 2; $('#bl').hidden = k != 1 && k != 2; $('#lv').classList.toggle('go', C.stable); $('#lv circle+circle').setAttribute('stroke-dasharray', full * 100 + ' 100'); $('#lb').textContent = S.v[ph.ch] == null ? '—' : num(S.v[ph.ch], 4) + ' V';
-  $('#lt').textContent = S.v[ph.ch] == null ? 'Sonda muta: controlla il cavo' : C.stable ? 'Ferma: puoi registrare' : C.samples < 30 ? `Osservo per altri ${30 - C.samples} secondi` : `Si muove ancora: ${num((S.span[ph.ch] || 0) * 1000, 1)} mV, aspetta sotto 10`;
-  b.textContent = ['Inizia', 'Registra la prima busta', 'Registra la seconda busta', 'Salva la taratura'][k]; b.disabled = down() || ((k == 1 || k == 2) && !C.stable); b.dataset.k = k;
-  $('#cm').textContent = k == 0 ? '' : C.points.filter(p => p.ok).map((p, i) => `Busta ${i + 1}: pH ${num(p.ph)}, ${num(p.v, 4)} V.`).join(' ') + ` Si chiude da sola fra ${Math.ceil(C.left_s / 60)} min; finché non salvi resta la taratura di prima.`; $('#cc').textContent = k ? 'Annulla' : 'Chiudi';
+  $('#lt').textContent = S.v[ph.ch] == null ? tr('Sonda muta: controlla il cavo') : C.stable ? tr('Ferma: puoi registrare') : C.samples < 30 ? T`Osservo per altri ${30 - C.samples} secondi` : T`Si muove ancora: ${num((S.span[ph.ch] || 0) * 1000, 1)} mV, aspetta sotto 10`;
+  b.textContent = [tr('Inizia'), tr('Registra la prima busta'), tr('Registra la seconda busta'), tr('Salva la taratura')][k]; b.disabled = down() || ((k == 1 || k == 2) && !C.stable); b.dataset.k = k;
+  $('#cm').textContent = k == 0 ? '' : C.points.filter(p => p.ok).map((p, i) => T`Busta ${i + 1}: pH ${num(p.ph)}, ${num(p.v, 4)} V.`).join(' ') + T` Si chiude da sola fra ${Math.ceil(C.left_s / 60)} min; finché non salvi resta la taratura di prima.`; $('#cc').textContent = k ? tr('Annulla') : tr('Chiudi');
 }
 async function step() {
   const k = +$('#cn').dataset.k; if (k == 0) return post('/api/cal/start');
-  if (k == 3) { if (await post('/api/cal/save')) { $('#cd').close(); say('Taratura salvata: rimetti la sonda in vasca', true); } return; }
-  const ph = need($('#bp'), 'pH scritto sulla busta'); if (ph !== undefined) post('/api/cal/point', { step: k, ph }, 'Registrata');
+  if (k == 3) { if (await post('/api/cal/save')) { $('#cd').close(); say(tr('Taratura salvata: rimetti la sonda in vasca'), true); } return; }
+  const ph = need($('#bp'), 'pH scritto sulla busta'); if (ph !== undefined) post('/api/cal/point', { step: k, ph }, tr('Registrata'));
 }
 
 // ---------- avvio ----------
 async function load() {
-  try { const r = await fetch('/api/state', { signal: AbortSignal.timeout(6000) }); if (!r.ok) throw Error('stato ' + r.status); S = await r.json(); if (fails > 1) series(); fails = 0; okAt = Date.now(); } catch (e) { if (!S) throw e; if (++fails > 1) draw(); return; }
+  try { const r = await fetch('/api/state', { signal: AbortSignal.timeout(6000) }); if (!r.ok) throw Error('stato ' + r.status); S = await r.json(); if (follow(S.lang)) return; for (const p of S.probes) p.name = tr(p.name); if (fails > 1) series(); fails = 0; okAt = Date.now(); } catch (e) { if (!S) throw e; if (++fails > 1) draw(); return; }
   draw();
 }
-async function log(before) { try { const r = await fetch('/log' + (before ? '?before=' + before : '')), t = await r.text(); logFirst = +r.headers.get('X-First') || 0; $('#log').textContent = before ? t + $('#log').textContent : t; $('#lo').hidden = !logFirst; } catch (e) { $('#log').textContent = 'Registro non disponibile'; } }
+async function log(before) { try { const r = await fetch('/log' + (before ? '?before=' + before : '')), t = await r.text(); logFirst = +r.headers.get('X-First') || 0; $('#log').textContent = before ? t + $('#log').textContent : t; $('#lo').hidden = !logFirst; } catch (e) { $('#log').textContent = tr('Registro non disponibile'); } }
 async function start() {
-  document.body.removeAttribute('style'); document.title = 'Sonde'; document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`); document.body.innerHTML = HTML;
+  document.body.removeAttribute('style'); document.title = tr('Sonde'); document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`); document.body.innerHTML = HTML; dom(document.body); $('main').insertAdjacentHTML('beforeend', picker()); $('#lng').onchange = async e => { const l = e.target.value; if (S?.lang) { if (!await post('/api/lang', { lang: l })) e.target.value = loc(); } else { keep(l); location.reload(); } };
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close()); $('#yes').onclick = () => $('#ask').close('yes'); $('#no').onclick = () => $('#ask').close('');
   const pd = $('#pd'), cd = $('#cd'), clean = f => [...f.elements].forEach(x => dirty.delete(x)); $('#sc canvas').onclick = e => { const b = e.currentTarget.getBoundingClientRect(); open(Math.min(S.probes.length - 1, Math.floor((e.clientX - b.left) / b.width * S.probes.length))); };
   document.oninput = e => { if (e.target.id == 'bp') feed(); if (e.target.closest('form')) dirty.add(e.target); if (pd.open) explain(); };
-  const keep = () => dirty.size && !say('Modifiche non salvate: salva, oppure premi Chiudi per scartarle.'); pd.onclick = e => { if (e.target == pd && !keep()) pd.close(); }; pd.oncancel = e => { if (e.target == pd && keep()) e.preventDefault(); }; pd.onclose = () => dirty.clear();
-  $('#f').onsubmit = async e => { e.preventDefault(); const x = e.target.elements, b = { key: S.probes[sel].key, on: x.on.checked }; for (const [k, t, o] of [['lo', 'soglia bassa', 1], ['hi', 'soglia alta', 1], ['hyst', 'margine'], ['minutes', 'minuti']]) if ((b[k] = need(x[k], t, o)) === undefined) return; if (!Number.isInteger(b.minutes)) return say('I minuti sono un numero intero'); if (await post('/api/probe', b, 'Salvato')) { clean(e.target); draw(); chart(); } };
+  const keep = () => dirty.size && !say(tr('Modifiche non salvate: salva, oppure premi Chiudi per scartarle.')); pd.onclick = e => { if (e.target == pd && !keep()) pd.close(); }; pd.oncancel = e => { if (e.target == pd && keep()) e.preventDefault(); }; pd.onclose = () => dirty.clear();
+  $('#f').onsubmit = async e => { e.preventDefault(); const x = e.target.elements, b = { key: S.probes[sel].key, on: x.on.checked }; for (const [k, t, o] of [['lo', tr('soglia bassa'), 1], ['hi', tr('soglia alta'), 1], ['hyst', tr('margine')], ['minutes', tr('minuti')]]) if ((b[k] = need(x[k], t, o)) === undefined) return; if (!Number.isInteger(b.minutes)) return say(tr('I minuti sono un numero intero')); if (await post('/api/probe', b, tr('Salvato'))) { clean(e.target); draw(); chart(); } };
   $('#cgo').onclick = () => { last = -1; if (wideQ.matches) scrollTo(0, 0); cd.showModal(); say(''); guide(); feed(); }; $('#cn').onclick = step; $('#cc').onclick = async () => { if (!S.cal.on || await post('/api/cal/cancel')) cd.close(); };
-  $('#ts').onclick = async () => { const ref = need($('#tr'), 'temperatura del termometro'); if (ref !== undefined && await post('/api/cal/temp', { ref }, 'Temperatura corretta')) $('#tr').value = ''; };
-  $('#vf').onsubmit = async e => { e.preventDefault(); const x = e.target.elements, b = {}; for (const [k, t] of [['v7', 'volt a pH 7'], ['v4', 'volt a pH 4'], ['toff', 'correzione']]) if ((b[k] = need(x[k], t)) === undefined) return; if (await post('/api/cal/set', b, 'Valori salvati')) { clean(e.target); draw(); } };
-  $('#fa').onclick = () => post('/api/cal/set', { factory: true }, 'Valori di fabbrica ripristinati'); $('#ld').ontoggle = () => { if ($('#ld').open) log(); }; $('#lo').onclick = () => log(logFirst); addEventListener('resize', () => { if (pd.open) chart(); });
+  $('#ts').onclick = async () => { const ref = need($('#tr'), tr('temperatura del termometro')); if (ref !== undefined && await post('/api/cal/temp', { ref }, tr('Temperatura corretta'))) $('#tr').value = ''; };
+  $('#vf').onsubmit = async e => { e.preventDefault(); const x = e.target.elements, b = {}; for (const [k, t] of [['v7', tr('volt a pH 7')], ['v4', tr('volt a pH 4')], ['toff', tr('correzione')]]) if ((b[k] = need(x[k], t)) === undefined) return; if (await post('/api/cal/set', b, tr('Valori salvati'))) { clean(e.target); draw(); } };
+  $('#fa').onclick = () => post('/api/cal/set', { factory: true }, tr('Valori di fabbrica ripristinati')); $('#ld').ontoggle = () => { if ($('#ld').open) log(); }; $('#lo').onclick = () => log(logFirst); addEventListener('resize', () => { if (pd.open) chart(); });
   try { await load(); window.PROBES_READY = true; } catch (e) { window.PROBES_READY = true;  // l'errore è già a schermo: il loader non deve portare via la pagina
     document.body.innerHTML = '<div class="err"><h1>Le sonde non rispondono</h1><p><a href="/">Riprova</a> · <a href="/mini">Apri la pagina minima</a></p></div>'; console.error(e); return; }
   series(); setInterval(() => { if (!document.hidden) load(); }, 2000); setInterval(() => { if (!document.hidden) series(); }, 300000);

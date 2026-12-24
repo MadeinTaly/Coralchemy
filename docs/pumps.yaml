@@ -1,10 +1,11 @@
 # Look of the pumps in the page, one entry per pump, in order. Open a pump, then Aspetto, YAML.
-# bottle: bottle, round, jar, vodka, tall. art, on round and jar: none, branch, lobes, anemone, polyps; ink is its colour.
+# bottle: bottle, round, jar, vodka, tall. art, on round and jar: none, staghorn, branch, lobes, anemone, polyps, bubbles, mushroom, clam; ink is its colour.
 # image: address of a photo of your label, on round and jar. The site must allow cross-origin use (CORS).
+# outlet: dashed, tank (a tiny aquarium with a fish).
 # cover: clear, smoke, purple, red, green, yellow. Colours in quotes. Missing keys use the defaults.
 pumps:
   - bottle: jar
-    art: branch
+    art: staghorn
     ink: "#3a62bf"
     cover: clear
     rotor: "#f0d62e"

@@ -2,7 +2,7 @@
 import * as T from './vendor/three.module.min.js';
 
 export const v3 = (x, y, z) => new T.Vector3(x, y, z);
-function roundRect(w, h, r) {
+export function roundRect(w, h, r) {
   const s = new T.Shape(), x = -w / 2, y = -h / 2;
   s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.absarc(x + w - r, y + r, r, -Math.PI / 2, 0); s.lineTo(x + w, y + h - r); s.absarc(x + w - r, y + h - r, r, 0, Math.PI / 2);
   s.lineTo(x + r, y + h); s.absarc(x + r, y + h - r, r, Math.PI / 2, Math.PI); s.lineTo(x, y + r); s.absarc(x + r, y + r, r, Math.PI, Math.PI * 1.5);
@@ -42,11 +42,12 @@ export function createStudio() {
     shadows(w) { const c = key.shadow.camera; c.left = -w / 2 - 3; c.right = w / 2 + 3; c.top = 13; c.bottom = -13; c.near = 5; c.far = 60; c.updateProjectionMatrix(); },
     // Inquadra da top a bottom (unità di scena) e copia nel canvas 2D. px/py: puntatore, da -1 a 1.
     draw(canvas, h, top, bottom, px, py) {
+      if (!canvas.clientWidth || !h) return;  // riquadro ancora nascosto
       const w = canvas.clientWidth, dpr = Math.min(devicePixelRatio || 1, 2), my = (top + bottom) / 2;
       if (W !== w || H !== h || D !== dpr) { W = w; H = h; D = dpr; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); }
       cam.aspect = w / h; cam.position.set(px * 5, my + 5.2 + py * 2.5, (top - bottom) / 2 / Math.tan(cam.fov * Math.PI / 360)); cam.lookAt(px * .4, my, 0); cam.updateProjectionMatrix();
       renderer.render(scene, cam);
-      const s = renderer.domElement; if (canvas.width !== s.width || canvas.height !== s.height) { canvas.width = s.width; canvas.height = s.height; }
+      const s = renderer.domElement; if (!s.width || !s.height) return; if (canvas.width !== s.width || canvas.height !== s.height) { canvas.width = s.width; canvas.height = s.height; }
       const x = canvas.getContext('2d'); x.clearRect(0, 0, s.width, s.height); x.drawImage(s, 0, 0); renderer.getContext().finish();
     },
   };

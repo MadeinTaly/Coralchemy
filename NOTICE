@@ -14,7 +14,7 @@ interface, where present:
 
 Third-party material is not covered by the copyright above and keeps its own license:
 
-- Forum and Alegreya Sans fonts: SIL Open Font License 1.1 (ui/fonts/OFL.txt)
+- Forum, Alegreya Sans and Gelasio fonts: SIL Open Font License 1.1 (ui/fonts/OFL.txt)
 - three.js: MIT License (ui/vendor/LICENSE-three)
 
 The Wi-Fi portal, retained history and update logic derive from Heliarch by the same author.
