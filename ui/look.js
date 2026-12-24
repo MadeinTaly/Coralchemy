@@ -11,6 +11,7 @@ const KEYS = {
 export function look(p, i) {
   const o = { bottle: /vodka/i.test(p.name) ? 'vodka' : /all.?for.?reef/i.test(p.name) ? 'jar' : 'bottle', cover: i % 2 ? 'smoke' : 'clear', rotor: '#f0d62e', liquid: COLORS[i] };
   for (const k in KEYS) if (KEYS[k][0](p.look?.[k])) o[k] = p.look[k];
+  if (o.bottle == 'vodka' && !color(p.look?.liquid)) o.liquid = '#e4edff';
   return o;
 }
 export const dump = pumps => 'pumps:\n' + pumps.map((p, i) => { const o = look(p, i); return `  # ${i + 1}: ${p.name}\n  - bottle: ${o.bottle}\n    cover: ${o.cover}\n    rotor: "${o.rotor}"\n    liquid: "${o.liquid}"\n`; }).join('');
