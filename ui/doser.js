@@ -61,6 +61,8 @@ const HTML = `
 <section data-g="3"><h3>Tanica</h3><p id="tk" class="m"></p><form id="tf" novalidate><label>Capienza (ml)<input name="size" type="text" inputmode="decimal"></label><label>Restano (ml)<input name="left" type="text" inputmode="decimal"></label><div class="row"><button class="b" style="flex:1" data-cmd>Salva</button><button class="b pr" style="flex:1" type="button" id="full">Ricaricata</button></div></form></section>
 <section data-g=""><h3>Ultimi 30 giorni</h3><div class="lg"><span>Programmate</span><span>Manuali</span></div><p id="hr" role="status"></p><div class="ch" id="ch" tabindex="0" role="group" aria-label="Millilitri al giorno. Frecce per cambiare giorno."></div><div class="ax"><span id="h0"></span><span>Oggi</span></div><details><summary>Tabella</summary><table><thead><tr><th>Giorno<th>Programmate, ml<th>Manuali, ml<tbody id="ht"></table></details></section>
 <section data-g="01"><h3>Taratura</h3><p id="cal" class="m"></p><p class="m" id="how">Metti l'uscita del tubo in un misurino, fai girare la pompa e scrivi quanti ml sono usciti.</p><button class="b wide" id="svc">Fai girare 60 secondi</button><div class="row" id="mr"><input id="meas" type="text" inputmode="decimal" placeholder="ml misurati" aria-label="Millilitri misurati"><button class="b" id="cals">Salva misura</button></div></section>
+<section data-g="" id="as" hidden><h3>Aspetto</h3><form id="af" novalidate><label>Flacone<select id="lb" style="width:12.5rem"></select></label><label>Coperchio<select id="lc" style="width:12.5rem"></select></label><label>Rotore<input id="lr" type="color"></label><label>Liquido<input id="ll" type="color"></label><div class="row"><button class="b" style="flex:1" data-cmd>Salva aspetto</button><button class="b" style="flex:1" type="button" id="l0">Torna a quello di base</button></div></form>
+<details id="lyd"><summary>YAML di tutte le pompe</summary><p class="m">Cambia solo il disegno, mai le dosi.</p><textarea id="ly" rows="10" spellcheck="false" aria-label="Aspetto in YAML" style="width:100%;box-sizing:border-box;font:.9rem/1.45 monospace;padding:.7rem;border:1px solid var(--bd);border-radius:.8rem;background:var(--soft);color:var(--ink)"></textarea><div class="row"><button class="b" style="flex:1" id="lya">Applica</button><button class="b" style="flex:1" id="lyo">Apri file</button><button class="b" style="flex:1" id="lys">Scarica</button></div><input id="lyf" type="file" accept=".yaml,.yml" hidden></details></section>
 <button class="b wide" id="skip"></button><button class="b wide" id="all">Vedi tutte le impostazioni</button>
 <section data-g="" class="dz"><button class="b" id="reset">Azzera il conteggio del blocco</button><button class="b" id="del">Togli questa pompa</button></section></div><div class="halt"><button class="b red" data-halt>Ferma le pompe</button></div></dialog>
 <dialog class="sheet" id="cd" aria-labelledby="cn"><div class="hd"><div><h2 id="cn"></h2><button class="b" data-close>Chiudi</button></div></div><div class="bd"><p id="cr" role="status"></p><svg id="cs" tabindex="0" role="img" aria-label="Andamento degli ultimi 3 giorni con le dosi. Frecce per scorrere."></svg></div></dialog>
@@ -182,13 +184,25 @@ function testPanel() {
 }
 
 // ---------- pompe in 3D ----------
-const COL = ['#2fbf86', '#ff9a3d', '#4a9bff', '#b57bf0', '#d9c02e', '#ff6b9d', '#27c4d3', '#d18f5f'], calm = matchMedia('(prefers-reduced-motion:reduce)'), wideQ = matchMedia('(min-width:800px)');
-let stage = null, models = [], dirty3 = true, px = 0, py = 0, tx = 0, ty = 0;
-import((BASE || './') + 'pump3d.js').then(m => { stage = m.createStage(); $('#p').style.setProperty('--h', stage.ratio * 100 + '%'); feed(); requestAnimationFrame(frame); return document.fonts.load('700 40px "Alegreya Sans"').then(() => { models.forEach(m => m.text = ''); feed.j = ''; feed(); }); }).catch(e => { console.warn('3D non disponibile', e); $('#p').classList.add('flat'); });
+const calm = matchMedia('(prefers-reduced-motion:reduce)'), wideQ = matchMedia('(min-width:800px)');
+let stage = null, LK = null, models = [], dirty3 = true, px = 0, py = 0, tx = 0, ty = 0;
+import((BASE || './') + 'look.js').then(m => { LK = m; lookInit(); return import((BASE || './') + 'pump3d.js'); }).then(m => { stage = m.createStage(); $('#p').style.setProperty('--h', stage.ratio * 100 + '%'); feed(); requestAnimationFrame(frame); return document.fonts.load('700 40px "Alegreya Sans"').then(() => { models.forEach(m => m.text = ''); feed.j = ''; feed(); }); }).catch(e => { console.warn('3D non disponibile', e); $('#p').classList.add('flat'); });
 const perRow = n => !wideQ.matches ? Math.min(n, 2) : n <= 4 ? n : n <= 6 ? 3 : 4;
+function lookInit() {
+  for (const [q, o] of [['#lb', LK.BOTTLES], ['#lc', LK.COVERS]]) $(q).innerHTML = Object.entries(o).map(([k, t]) => `<option value="${k}">${t}</option>`).join('');
+  $('#as').hidden = false;
+}
+const lookFill = p => { if (!LK) return; const o = LK.look(p, sel); set($('#lb'), o.bottle); set($('#lc'), o.cover); set($('#lr'), o.rotor); set($('#ll'), o.liquid); };
+const lookSave = async look => { if (await post('/api/look', { pump: sel, look }, 'Aspetto salvato')) { $('#af').querySelectorAll('input,select').forEach(x => dirty.delete(x)); draw(); } };
+async function lookYaml() {
+  let L; try { L = LK.parse($('#ly').value); } catch (e) { return say(cut(e.message)); }
+  if (L.length > S.pumps.length) return say(`Il file descrive ${L.length} pompe, qui ce ne sono ${S.pumps.length}`);
+  for (const [pump, look] of L.entries()) if (!await post('/api/look', { pump, look })) return;
+  say(L.length == 1 ? 'Aspetto applicato a una pompa' : `Aspetto applicato a ${L.length} pompe`, true);
+}
 function feed() {  // passa lo stato ai modelli
   if (!stage || !S) return;
-  const now = S.pumps.map((p, i) => ({ color: COL[i], k: p.cap ? p.counted / p.cap : 0, level: p.tank ? p.tank_left / p.tank : 0, left: Math.round(p.tank_left), size: Math.round(p.tank),  run: p.running && fails < 2, alarm: !!p.fault })), j = JSON.stringify(now) + $('#p').dataset.c;
+  const now = S.pumps.map((p, i) => ({ name: p.name, color: LK.COLORS[i], look: LK.look(p, i), k: p.cap ? p.counted / p.cap : 0, level: p.tank ? p.tank_left / p.tank : 0, left: Math.round(p.tank_left), size: Math.round(p.tank),  run: p.running && fails < 2, alarm: !!p.fault })), j = JSON.stringify(now) + $('#p').dataset.c;
   if (j == feed.j) return;
   feed.j = j; now.forEach((x, i) => (models[i] ||= stage.pump()).set(x)); dirty3 = true;
 }
@@ -269,7 +283,7 @@ function panel() {
   cal.textContent = p.cal_first != null ? `Prima misura: ${num(p.cal_first)} ml. Fai girare di nuovo e misura: se le due misure sono vicine, la taratura è salvata.` : !p.flow ? 'Mai tarata: senza taratura non dosa.' : `${num(p.flow)} ml al minuto` + (cd == null ? '.' : cd == 0 ? ', tarata oggi.' : `, tarata ${cd == 1 ? 'ieri' : cd + ' giorni fa'}.`) + (cd > 30 ? ' Rifalla: il tubo si consuma e la dose cambia.' : '');
   if (p.on) reon = -1; $('#clear').hidden = !p.fault; $('#reon').hidden = reon != sel || !!p.fault; $('#del').hidden = !sel || sel != S.pumps.length - 1;
   cmd($('#dose'), S.busy || !S.time_ok); cmd($('#svc'), S.busy); cmd($('#cals'), !p.cal_ready); cmd($('#reset'), p.running); for (const b of dlg.querySelectorAll('[data-cmd],#clear,#reon,#del,#liq,#ren,#full')) cmd(b);
-  fill(); guided(p);
+  fill(); lookFill(p); guided(p); if (!LK) $('#as').hidden = true;
   const k = sel + ' ' + p.used + p.running; if (k != seen && fails < 2) { seen = k; hist(); }
 }
 async function hist() { const i = sel; try { const r = await fetch('/api/history?pump=' + i); if (!r.ok) throw 0; const d = (await r.json()).days; if (i == sel) { D = d; bars(); } } catch (e) { $('#hr').textContent = 'Storico non disponibile'; } }
@@ -332,6 +346,10 @@ async function start() {
   $('#reset').onclick = () => post('/api/reset', { pump: sel }, 'Conteggio del blocco azzerato'); $('#del').onclick = async () => { if (await post('/api/pumps', { count: S.pumps.length - 1 })) dlg.close(); };
   const name = async (u, b, t) => { b.name = $('#lq').value.trim(); if (!b.name) return say('Scrivi il nome del liquido'); b.label_max = need($('#lm'), 'massimo in etichetta, 0 se non c\'è'); if (b.label_max == null) return; if (await post(u, b, t)) { for (const q of ['#lq', '#kd', '#lm']) dirty.delete($(q)); draw(); } };
   $('#liq').onclick = () => name('/api/liquid', { pump: sel, kind: +$('#kd').value }, 'Liquido cambiato: ricontrolla dose, blocco e tanica'); $('#ren').onclick = () => name('/api/config', conf(P(), {}), 'Corretto');
+  $('#af').onsubmit = e => { e.preventDefault(); lookSave({ bottle: $('#lb').value, cover: $('#lc').value, rotor: $('#lr').value, liquid: $('#ll').value }); }; $('#l0').onclick = () => lookSave({});
+  $('#lyd').ontoggle = e => { if (e.target.open) $('#ly').value = LK.dump(S.pumps); }; $('#lya').onclick = lookYaml; $('#lyo').onclick = () => $('#lyf').click();
+  $('#lyf').onchange = async e => { const f = e.target.files[0]; if (f) $('#ly').value = await f.text(); e.target.value = ''; };
+  $('#lys').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('#ly').value], { type: 'text/yaml' })); a.download = 'pumps.yaml'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   $('#six').onclick = () => { const d = $('#f').elements.doses; d.value = 6; dirty.add(d); fill(); };
   $('#ev').oninput = e => dirty.add(e.target); $('#ef').onsubmit = async e => { e.preventDefault(); const v = need($('#ev'), 'effetto di 1 ml, 0 se non lo sai'); if (v != null && await post('/api/effect', { pump: sel, effect: v }, 'Effetto salvato')) { dirty.delete($('#ev')); loadTests(); } };
   $('#ta').onsubmit = async e => { e.preventDefault(); const v = need($('#tv'), 'valore misurato'); if (v != null && await post('/api/tests', { what: wi, value: v }, 'Test salvato')) { $('#tv').value = ''; await loadTests(); testPanel(); } };

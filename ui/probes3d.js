@@ -21,8 +21,8 @@ export function createStage() {
   const st = createStudio(), scene = st.scene;
   const clear = (color, opacity) => new T.MeshPhysicalMaterial({ color, transparent: true, opacity, roughness: .25, depthWrite: false });
   const M = {
-    body: matte(0xf2f5fb), white: matte(0xffffff, .5), pit: matte(0x1a2133, .8), ring: matte(0xc9d1e2), base: matte(0xe3e8f2), core: matte(0x39435a), rod: matte(0x8c99b8, .35), glass: glass(),
-    back: clear(0x86cdfb, .86), front: clear(0xa8dcff, .1), top: clear(0xe3f5ff, .7), pane: clear(0xffffff, .13),
+    body: matte(0xf2f5fb), white: matte(0xffffff, .5), pit: matte(0x1a2133, .8), ring: matte(0xc9d1e2), base: matte(0xe3e8f2), core: matte(0x39435a), rod: matte(0xb4bfd4, .3), glass: glass(),
+    back: Object.assign(clear(0xffffff, .92), { vertexColors: true }), front: clear(0xa8dcff, .1), top: clear(0xe3f5ff, .7), pane: clear(0xffffff, .13),
   };
   const ball = Array.from({ length: 25 }, (_, i) => { const t = -Math.PI / 2 + i / 24 * 2.45; return [Math.max(0, .82 * Math.cos(t)), -4.4 + .82 * Math.sin(t)]; });
   const G = {
@@ -79,7 +79,10 @@ export function createStage() {
     put(slab(w, 7.8, 3.2, 1.9, .5), M.body, 0, PY, 0, g); put(slab(w, .5, 6.4, .2, .16), M.body, 0, SHELF - .27, 4.2, g);
     // L'acqua colora ciò che sta dietro le sonde; davanti resta quasi limpida. Trasparenza semplice: si disegna dopo il vetro dell'elettrodo.
     const see = (geo, m, y, z, o) => { const q = put(geo, m, 0, y, z, g, false); q.renderOrder = o; q.receiveShadow = false; };
-    see(slab(tw - .3, wh, 1.1, .7, .12), M.back, SHELF + .12 + wh / 2, Z - 1, -1); see(slab(tw - .3, wh, .2, .7, .08), M.front, SHELF + .12 + wh / 2, Z + 1.5, 4);
+    const sea = slab(tw - .3, wh, 1.1, .7, .12), sp = sea.attributes.position, col = [], hi = new T.Color(0xb9ecff), lo = new T.Color(0x2b7fd0), q = new T.Color();
+    for (let i = 0; i < sp.count; i++) q.lerpColors(lo, hi, sp.getY(i) / wh + .5).toArray(col, i * 3);
+    sea.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+    see(sea, M.back, SHELF + .12 + wh / 2, Z - 1, -1); see(slab(tw - .3, wh, .2, .7, .08), M.front, SHELF + .12 + wh / 2, Z + 1.5, 4);
     see(new T.PlaneGeometry(tw - .5, 3).rotateX(-Math.PI / 2), M.top, SHELF + .1 + wh, Z + .2, 5); see(slab(tw, h, 4, .8, .2), M.pane, SHELF + h / 2, Z + 1.8, 6);
     put(slab(tw + .5, .42, 3, .16, .14), M.body, 0, LID + .05, Z + 1.5, g);
   }
