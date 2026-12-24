@@ -1,0 +1,11 @@
+# Look of the pumps in the page, one entry per pump, in order. Open a pump, then Aspetto, YAML.
+# bottle: bottle, vodka, jar. cover: clear, smoke, purple, red, green, yellow. Colours in quotes. Missing keys use the defaults.
+pumps:
+  - bottle: jar
+    cover: clear
+    rotor: "#f0d62e"
+    liquid: "#2fbf86"
+  - bottle: vodka
+    cover: smoke
+    rotor: "#f0d62e"
+    liquid: "#e4edff"

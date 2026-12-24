@@ -108,11 +108,37 @@ def orologio(nuova):
 
 @prova
 def ora_sbagliata_avvio(nuova):
-    """Limite noto: corrente tolta e internet che dà un'ora avanti di due giorni proprio all'accensione."""
+    """Corrente tolta e internet che dà un'ora avanti di due giorni proprio all'accensione: il blocco deve reggere."""
     c = nuova(speed=40).accendi('doser'); c.pronto(); c.programma(0, on=False); c.programma(1, on=False); c.dose(0, 7.9); c.ferma()
-    c.corrente('doser', 0); c.w.ntp_off = 2 * 86400; c.corrente('doser', 1); c.pronto(); cod, _, _ = c.dose(0, 7.9)
-    if cod == 200: c.ferma()
-    c.note.append(f'seconda dose {"ACCETTATA: limite noto" if cod == 200 else "rifiutata"}, in vasca {c.vasca():.1f} ml con blocco a 8')
+    c.corrente('doser', 0); c.w.ntp_off = 2 * 86400; c.corrente('doser', 1); c.pronto(); c.passa(3)
+    c.vero('seconda dose rifiutata', c.dose(0, 1)[0] == 400); c.circa('contano ancora', c.pompa(0)['counted'], 7.9, .01); c.circa('ml veri', c.vasca(), 7.9, .06)
+    c.aspetta('avviso', 60, lambda: any('spento per circa' in a for a in c.avvisi()))
+
+@prova
+def pompa_piccola(nuova):
+    """Una pompa da 150 mA bloccata ne assorbe 525: sotto la soglia fissa, si riconosce solo con la corrente imparata tarando."""
+    c = nuova(speed=20); c.w.ma[0] = 150; c.accendi('doser'); c.pronto(); c.programma(0, on=False); c.programma(1, on=False); tara(c, 0)
+    c.corrente('doser', 0); c.corrente('doser', 1); c.pronto(); c.dose(0, 1); c.ferma(); c.vero('nessun falso allarme', c.pompa(0)['fault'] == 0)
+    c.dose(0, 3); c.passa(5); c.w.fault[0] = 2; t = c.ora; c.aspetta('blocco rilevato', 20, lambda: c.pompa(0)['fault'] == 2); c.note.append(f'ferma in {c.ora - t:.1f} s')
+    # Pompa sostituita con una più grande: si deve poter tarare.
+    c.w.fault[0] = 0; c.ok('doser', '/api/clear', pump=0); c.w.ma[0] = 450; tara(c, 0); c.dose(0, 1); c.ferma(); c.vero('pompa nuova accettata', c.pompa(0)['fault'] == 0)
+
+@prova
+def aspetto(nuova):
+    """L'aspetto si conserva al riavvio, sparisce cambiando liquido e non tocca il programma."""
+    c = nuova(speed=40).accendi('doser'); c.pronto(); a = {'bottle': 'vodka', 'cover': 'smoke', 'rotor': '#f0d62e', 'liquid': '#dfe9ff'}; prima = c.pompa(1)
+    c.vero('di base vuoto', prima['look'] == {}); c.ok('doser', '/api/look', pump=1, look=a); c.corrente('doser', 0); c.corrente('doser', 1); c.pronto(); p = c.pompa(1)
+    c.vero('conservato', p['look'] == a and c.pompa(0)['look'] == {}); c.vero('programma intatto', all(p[k] == prima[k] for k in ('rev', 'on', 'cap', 'daily', 'doses', 'flow')))
+    for x in ('testo', [1], None, {'x': 'y' * 200}): c.vero('rifiutato', c.fai('doser', '/api/look', pump=1, look=x)[0] == 400)
+    c.vero('senza password', c.http('doser', '/api/look', {'pump': 1, 'look': {}}, auth=False)[0] == 401)
+    c.ok('doser', '/api/liquid', pump=1, name='Altro', kind=0, label_max=0); c.vero('liquido nuovo, aspetto di base', c.pompa(1)['look'] == {})
+
+@prova
+def silenzio(nuova):
+    """Le sonde muoiono: deve dirlo il dosatore."""
+    c = nuova(speed=40).accendi('doser', 'probes'); c.pronto(); c.pronto('probes'); c.aspetta('si vedono', 60, lambda: any(n['node'] == 'probes' for n in c.stato()['nodes']))
+    c.corrente('probes', 0); c.passa(600); c.vero('non prima del tempo', not any('non si sente' in a for a in c.avvisi())); c.aspetta('avviso', 500, lambda: any('Sonde: non si sente' in a for a in c.avvisi()))
+    c.corrente('probes', 1); c.aspetta('ritorno', 120, lambda: any('Sonde: di nuovo presente' in a for a in c.avvisi())); c.vero('un avviso solo', sum('non si sente' in a for a in c.avvisi()) == 1)
 
 @prova
 def taratura(nuova):
@@ -288,7 +314,7 @@ def pagine(nuova):
     r = subprocess.run(['node', SIM + '/pages.cjs'], env=e, capture_output=True, text=True, timeout=120); c.note.append(' | '.join(r.stdout.strip().splitlines()))
     c.vero('browser: ' + r.stderr[-400:], r.returncode == 0); c.ferma(); c.circa('ml veri dalla pagina', c.vasca(), 1, .03)
 
-def giorni(nuova, modo, giorni, semi, stretto=True):
+def giorni(nuova, modo, giorni, semi):
     """Tempo a passi, un processo per seme. Nessun arco di 23 ore può superare il blocco, contando i ml veri."""
     c = nuova(mode=1); golden = c.dir; casi = []
     for s in semi:
@@ -306,11 +332,10 @@ def giorni(nuova, modo, giorni, semi, stretto=True):
         e = open(x.dir + '/errori').read()
         if 'crash' in e or 'watchdog' in e: male.append(f'seme {s}: {e[:80]}')
     c.note.append(f'{giorni} giorni x {len(semi)} semi: {dosi} dosi, {riavvii} riavvii, {tot:.0f} ml veri, arco di 23 ore peggiore {peggio * 100:.1f}% del blocco')
-    if male and stretto: raise Rotto('; '.join(male[:4]))
-    if male: c.note.append('limite noto: ' + '; '.join(male[:3]))
+    if male: raise Rotto('; '.join(male[:4]))
 @prova
 def settimana(nuova): giorni(nuova, 1, 7, [int(s) for s in os.environ.get('SIM_SEMI', '1,2,3').split(',')])
 @prova
 def settimana_orologio(nuova): giorni(nuova, 2, 7, (11, 12))
 @prova
-def settimana_tutto(nuova): giorni(nuova, 3, 7, (21, 22), stretto=False)
+def settimana_tutto(nuova): giorni(nuova, 3, 7, (21, 22, 23))

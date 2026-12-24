@@ -293,7 +293,7 @@ uint8_t SimWire::requestFrom(int a, int) {
   if (reg == 0xFE) raw = 0x5449;
   else {
     const int p = (a - 0x40) * 3 + (reg - 1) / 2; double mA = 0;
-    if (p < 8 && (W->pin[p] || W->fault[p] == 3)) mA = W->fault[p] == 1 ? 0 : W->fault[p] == 2 ? 1400 : (W->air[p] > 0 || W->bottle[p] <= 0 ? 330 : 400) + uni() * 30;
+    if (p < 8 && (W->pin[p] || W->fault[p] == 3)) mA = W->fault[p] == 1 ? 0 : W->fault[p] == 2 ? W->ma[p] * 3.5 : W->ma[p] * (W->air[p] > 0 || W->bottle[p] <= 0 ? .82 : 1) + uni() * 30;
     raw = (int)((mA + uni() * 4) / 0.05) & ~7;
   }
   buf[0] = raw >> 8; buf[1] = raw; at = 0; return 2;

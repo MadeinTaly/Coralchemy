@@ -22,7 +22,7 @@
 #ifndef UI_URL
 #define UI_URL ""
 #endif
-#define FW "0.3.0"
+#define FW "0.4.0"
 #ifndef TZ_RULE
 #define TZ_RULE ""
 #endif
@@ -32,7 +32,7 @@ static_assert(sizeof(AP_PASS) >= 9, "AP_PASS in secrets.h: almeno 8 caratteri");
 // Mai GPIO2/8/9 (avvio), 6 (pull-up JTAG) o 21 (TX, alto all'avvio): la pompa partirebbe da sola. GPIO20 può avere un pull-up debole: per ultimo.
 const int PUMP[MAXP] = {4, 5, 3, 10, 0, 1, 7, 20};
 const int SDA_PIN = 6, SCL_PIN = 2;  // I2C sui pin che all'avvio devono stare alti
-const uint32_t CAL_MS = 60000;
+const uint32_t CAL_MS = 60000, CAL_DAYS = 30;
 
 Preferences prefs;
 Cfg cfg[MAXP];
@@ -45,6 +45,8 @@ float effect[MAXP];  // aumento dato da 1 ml in 100 litri, dall'etichetta; 0 = i
 Tests tests;
 bool calReady[MAXP];
 uint32_t calFirst[MAXP];
+String look[MAXP];  // aspetto nella pagina, oggetto JSON deciso dall'interfaccia: qui si conserva e basta
+float maNormal[MAXP], maRun[MAXP];  // corrente a regime: salvata con la taratura, e media dell'ultima corsa di servizio
 
 uint32_t utcMin() { return time(nullptr) / 60; }
 uint32_t localMin() { return minuteNumber(localNow()); }
@@ -264,6 +266,7 @@ void inaProbe() {
   }
 }
 void currentTick() {
+  static double sum; static uint32_t n, of;  // media della corsa di servizio in corso
   static uint8_t odd[MAXP], leak[MAXP];  // odd si somma fra una corsa e l'altra: anche le dosi brevi vengono controllate
   for (int p = 0; p < np; p++) {
     Ina &i = ina[p / 3];
@@ -276,7 +279,11 @@ void currentTick() {
     if (run.active && run.p == p && !timerDone) {
       leak[p] = 0;
       const uint32_t ran = millis() - run.start;
-      const Fault f = currentFault(mA[p], ran);
+      const Fault f = currentFault(mA[p], ran, run.service ? 0 : maNormal[p]);  // in taratura la pompa può essere nuova
+      if (run.service && ran >= 2000) {
+        if (of != run.start) { of = run.start; sum = n = 0; }
+        sum += mA[p]; maRun[p] = sum / ++n;
+      }
       if (f) odd[p]++; else if (ran >= 500) odd[p] = 0;
       if (odd[p] >= 5) { odd[p] = 0; setFault(p, f ? f : F_OPEN); }
     } else if (mA[p] > 60) { if (++leak[p] >= 5) { leak[p] = 0; if (cfg[p].fault != F_LEAK) setFault(p, F_LEAK); } }
@@ -324,6 +331,7 @@ void apiState() {
     o["start"] = c.startMin; o["end"] = c.endMin; o["label_max"] = c.labelUl / 1000.0; o["effect"] = effect[p]; o["flow"] = c.flow / 1000.0; o["fault"] = c.fault;
     o["used"] = l.outUl / 1000.0; o["counted"] = counted(l, m) / 1000.0; o["free"] = remaining(c, l, m) / 1000.0; o["last_at"] = l.lastAt;
     o["running"] = r; o["left_s"] = r && ran < run.ms ? (run.ms - ran) / 1000 : 0; o["cal_ready"] = calReady[p];
+    o["look"] = serialized(look[p].length() ? look[p] : String("{}"));
     o["tank"] = care[p].sizeUl / 1000.0; o["tank_left"] = care[p].leftUl / 1000.0;
     if (calFirst[p]) o["cal_first"] = calFirst[p] / 1000.0; else o["cal_first"] = nullptr;
     if (care[p].calAt && timeOk) o["cal_days"] = (now - care[p].calAt) / 86400; else o["cal_days"] = nullptr;
@@ -415,6 +423,7 @@ void apiLiquid() {
   if (c.kind == K_AFR && !c.labelUl) c.labelUl = AFR_MAX * 1000; c.dailyUl = c.capUl = c.refUl = c.refAt = 0;
   Care k = care[p]; k.sizeUl = k.leftUl = 0;
   effect[p] = 0; prefs.putFloat(Key('e', p).k, 0);
+  look[p] = ""; prefs.remove(Key('v', p).k);  // il flacone disegnato non deve restare quello di prima
   // I contatori restano: cambiare liquido non deve servire ad azzerarli.
   if (!saveCfg(p, c) || !saveCare(p, k) || !saveName(p, name)) return bad(BROKEN);
   logf("pompa %d: liquido cambiato in %s", p + 1, NAME[p]);
@@ -465,8 +474,9 @@ void apiCalibrate() {
   Care k = care[p]; k.calAt = timeOk ? time(nullptr) : 0;
   if (!saveCfg(p, c)) return bad(BROKEN);
   saveCare(p, k);
+  if (maRun[p] >= MA_OPEN) { maNormal[p] = maRun[p]; prefs.putFloat(Key('m', p).k, maNormal[p]); }
   calReady[p] = false; calFirst[p] = 0;
-  logf("%s: portata %.2f ml/min", NAME[p], flow / 1000.0);
+  logf("%s: portata %.2f ml/min, corrente %.0f mA, blocco oltre %.0f", NAME[p], flow / 1000.0, maNormal[p], stallLimit(maNormal[p]));
   apiState();
 }
 void apiReset() {
@@ -489,6 +499,15 @@ void apiTank() {
   Care c = care[p];
   if (!toUl(d["size"], c.sizeUl, 50000) || !toUl(d["left"], c.leftUl, 50000) || c.leftUl > c.sizeUl) return bad("tanica: contenuto fra 0 e la capienza, massimo 50 litri");
   done(saveCare(p, c) ? nullptr : BROKEN);
+}
+void apiLook() {
+  JsonDocument d; int p; if (!pumpBody(d, p)) return;
+  if (!d["look"].is<JsonObject>()) return bad("richiesta non valida");
+  String s; serializeJson(d["look"], s);
+  if (s.length() > 160) return bad("aspetto troppo lungo");
+  if (!prefs.putString(Key('v', p).k, s)) return bad(BROKEN);
+  look[p] = s;
+  apiState();
 }
 // Aggiunge o toglie l'ultima pompa. Contatore e blocco restano in memoria: rimetterla non azzera nulla.
 void apiPumps() {
@@ -577,6 +596,7 @@ void routes() {
   server.on("/api/calibrate", HTTP_POST, apiCalibrate);
   server.on("/api/reset", HTTP_POST, apiReset);
   server.on("/api/tank", HTTP_POST, apiTank);
+  server.on("/api/look", HTTP_POST, apiLook);
   server.on("/api/pumps", HTTP_POST, apiPumps);
   server.on("/api/litres", HTTP_POST, [] {
     JsonDocument d; if (!body(d)) return;
@@ -591,7 +611,7 @@ void routes() {
     JsonDocument d; int p; if (!pumpBody(d, p)) return;
     if (run.active) return bad("una pompa è già in funzione");
     if (!confirmed(d, 1, title(p) + ": gira 60 secondi e questi ml non vengono contati nel blocco. Metti l'uscita del tubo nel misurino, non in vasca. Per tarare, il tubo deve essere già pieno.", "Tubo nel misurino, avvia", true)) return;
-    calReady[p] = false;
+    calReady[p] = false; maRun[p] = 0;
     done(startRun(p, 0, CAL_MS, 0, true));
   });
   server.on("/api/stop", HTTP_POST, [] {  // senza password: fermare deve riuscire sempre
@@ -637,7 +657,7 @@ void setup() {
   if (!prefs.begin("doser", false)) logf("memoria non disponibile");
   np = constrain(prefs.getInt("np", np), 1, MAXP);
   litres = prefs.getFloat("litres", litres);
-  for (int p = 0; p < MAXP; p++) { effect[p] = prefs.getFloat(Key('e', p).k, 0); if (!(effect[p] >= 0 && effect[p] <= 1000)) effect[p] = 0; }
+  for (int p = 0; p < MAXP; p++) { effect[p] = prefs.getFloat(Key('e', p).k, 0); if (!(effect[p] >= 0 && effect[p] <= 1000)) effect[p] = 0; maNormal[p] = prefs.getFloat(Key('m', p).k, 0); look[p] = prefs.getString(Key('v', p).k, ""); }
   if (prefs.getBytesLength("tests") == sizeof tests) prefs.getBytes("tests", &tests, sizeof tests);
   if (!testsOk(tests)) { logf("registro dei test illeggibile, azzerato"); tests = Tests{}; }
 
@@ -679,9 +699,20 @@ void setup() {
   }
 }
 
+// Prima ora valida dopo l'accensione: le dosi precedenti non scadono per il tempo passato da spento.
+void offCheck() {
+  const uint32_t seen = prefs.getUInt("seen", 0), m = utcMin();
+  bool counts = false;
+  for (int p = 0; p < MAXP; p++) {
+    Ledger l = led[p];
+    if (!seen || m <= seen + OFF_TRUST_MIN) continue;
+    counts = offShift(l, seen, m) || counts;
+    if (!saveLed(p, l)) led[p] = l;
+  }
+  if (counts) notify("Dosatore spento per circa %.1f ore: per prudenza le dosi di prima contano ancora nel blocco, qualcuna può saltare", (m - seen) / 60.0);
+}
 // Orologio saltato: non si sa più che giorno è davvero, quindi il massimo vale come raggiunto.
-void jumpCheck() {
-  if (!timeOk || !clockJump()) return;
+void clockExhaust() {
   notify("L'orologio ha fatto un salto: per prudenza nessun'altra dose per 23 ore");
   for (int p = 0; p < MAXP; p++) {
     Ledger l = led[p];
@@ -690,6 +721,14 @@ void jumpCheck() {
     l.lastSlot = localMin();
     if (!saveLed(p, l)) led[p] = l;
   }
+}
+void jumpCheck() {
+  static bool checked;
+  static uint32_t savedAt;
+  if (!timeOk) return;
+  if (!checked) { checked = true; offCheck(); }
+  if (clockJump()) clockExhaust();
+  if (!savedAt || millis() - savedAt >= 600000) { savedAt = millis() | 1; prefs.putUInt("seen", utcMin()); }  // sempre dopo i controlli
 }
 Alert memAlert[MAXP];
 bool memBad[MAXP];
@@ -720,6 +759,13 @@ void doseTick() {
     }
   }
 }
+void calTick() {
+  static Alert late[MAXP];
+  for (int p = 0; p < np && timeOk; p++) {
+    const uint32_t days = care[p].calAt ? ((uint32_t)time(nullptr) - care[p].calAt) / 86400 : 0;
+    alertWhile(late[p], cfg[p].on && days > CAL_DAYS && days < 10000, 24 * 14, "%s: tarata %lu giorni fa. Rifai la misura: il tubo si consuma e la portata cambia", NAME[p], days);
+  }
+}
 void statusTick() {
   int level = 0;
   for (int p = 0; p < np; p++) {
@@ -742,5 +788,5 @@ void loop() {
   nodeLoop();
   if (millis() - fast >= 100) { fast = millis(); currentTick(); }
   if (millis() - slow >= 1000) { slow = millis(); doseTick(); faultTick(); statusTick(); sensTick(); }
-  if (!minute || millis() - minute >= 60000) { minute = millis() | 1; inaProbe(); lampTick(); testTick(); }
+  if (!minute || millis() - minute >= 60000) { minute = millis() | 1; inaProbe(); lampTick(); testTick(); calTick(); }
 }

@@ -275,6 +275,17 @@ void nodeStatus(int level, const char *fmt, ...) {
   linkText(me.text, b);
   me.level = level;
 }
+// Un dispositivo spento non può avvisare: lo fanno gli altri. Solo chi parla da sé (magic), non chi è mostrato per altra via.
+static void silentTick() {
+  static Alert quiet[NODES_MAX];
+  for (int i = 0; i < NODES_MAX; i++) {
+    const NodeSeen &s = nodes[i];
+    if (!s.used || s.n.h.magic != NODE_MAGIC) continue;
+    const bool off = millis() - s.at > 900000, was = quiet[i].on;
+    alertWhile(quiet[i], off, 0, "%s: non si sente da 15 minuti, spento o guasto", s.n.title);
+    if (was && !off) notify("%s: di nuovo presente", s.n.title);
+  }
+}
 static void linkTick() {
   static uint32_t last;
   Raw r;
@@ -291,6 +302,7 @@ static void linkTick() {
   me.uptime = esp_timer_get_time() / 1000000;
   me.h.seq = ++linkSeq;
   sendAll(&me, sizeof me);
+  silentTick();
 }
 void nodeAdd(const NodeInfo &n) { nodeStore(nodes, n, millis()); }
 void nodesJson(JsonArray a) {

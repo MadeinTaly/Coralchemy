@@ -19,11 +19,13 @@ Interface, code comments and messages are in Italian.
 - **A hard limit per pump**, valid for the calendar day and for any 23 hours, kept across restarts. Every dose is recorded
   before the pump starts: a power cut can give less, never more. Missed doses are never made up.
 - Changes that affect what reaches the tank need a confirmation enforced by the firmware; resetting the count needs two.
-- Guided calibration: a first or very different result must be repeated within 10 %.
-- Current sensing detects a blocked, disconnected or shorted pump. The BOOT button stops the pumps even if the network hangs.
+- Guided calibration: a first or very different result must be repeated within 10 %. A reminder arrives after 30 days.
+- Current sensing detects a blocked, disconnected or shorted pump. The normal current of each pump is learned during calibration. The BOOT button stops the pumps even if the network hangs.
 - Water test log: enter KH, calcium, magnesium, nitrate and phosphate. It works out the daily
   consumption of KH, calcium and magnesium and suggests a dose. It never changes the dose by itself.
 - Estimated bottle level, alerts through any endpoint that accepts `{"text","topic"}`.
+- Configurable look: bottle, pump cover, rotor and liquid colour, from the page or from a [YAML file](docs/pumps.yaml). Drawing only: it
+  cannot change doses or limits.
 - 30 days of history, kept across restarts by an MQTT broker; without one it starts over.
 - Optional, read-only, over the same broker: shows the light of a [Heliarch](https://github.com/MadeinTaly/Heliarch) lamp next to pH and doses.
 
@@ -32,7 +34,8 @@ Interface, code comments and messages are in Italian.
 pH and temperature through an ADS1115, guided two-point pH calibration, electrode health, thresholds with alerts, three days
 of history (kept by the broker, as above). `GET /api` returns the readings as JSON, ready for a Home Assistant REST sensor.
 
-Devices exchange **state only, never commands**, and no reading from another device can change a dose.
+Devices exchange **state only, never commands**, and no reading from another device can change a dose. If one goes silent for 15
+minutes, the others send an alert.
 
 ## Wiring the doser
 
@@ -43,10 +46,26 @@ Devices exchange **state only, never commands**, and no reading from another dev
 | GPIO6, GPIO2 | SDA, SCL of the INA3221, one module every three pumps (0x40, 0x41, 0x42) |
 | 5V | 5 V from a step-down converter, set **before** connecting it |
 
+**Power the INA3221 and ADS1115 modules from 3.3 V, never 5 V**: their I2C pull-ups go to their own supply, and the ESP32 pins
+do not tolerate 5 V. All grounds are common.
+
 Add a 4.7 kΩ resistor between each IN1 and GND, so the pumps stay off while the chip starts. Feed each driver through one
 INA3221 channel. The VM pin of the DRV8871 carries the motor voltage: never connect it to the ESP32.
 
 Probes: ADS1115 on GPIO8 (SDA) and GPIO9 (SCL); A0 thermistor, A1 pH amplifier, A3 half of the supply voltage.
+
+## Parts
+
+| Part | What to look for |
+|---|---|
+| Pump | 12 V brushed peristaltic, 1 to 20 ml/min: calibration refuses anything faster. Reference: Kamoer KFS-HB2B06, about 4 ml/min, 0.4 A rated, BPT tube rated for 1000 h |
+| Driver | DRV8871, one per pump, with an electrolytic capacitor on the 12 V side (470 µF, 25 V or more) |
+| Current sensor | INA3221 with 0.1 Ω shunts: up to 1.6 A per channel, 26 V at most |
+| Supply | 12 V, 2 A: one pump runs at a time. Step-down to 5 V, 1 A or more for the ESP32 |
+| pH | DFRobot Gravity V2 or another amplifier with an output of 0 to 3 V |
+
+Do not connect USB and the external 5 V at the same time: many ESP32-C3 Super Mini boards have no protection between the two.
+Keep the electronics in a closed box, away from splashes and salt.
 
 ## Build
 
@@ -65,7 +84,7 @@ reached, the device falls back to a minimal page stored on board, with the essen
 
 ## Tests
 
-`test/run.sh` checks the dosing rules on a computer (`CXX` picks the compiler, `ARDUINOJSON` the library folder). `sim/test.sh` builds the **actual firmware** for Linux and runs it in a
+`test/run.sh` checks the dosing rules on a computer (`CXX` picks the compiler, `ARDUINOJSON` the library folder; it also needs Node.js). `sim/test.sh` builds the **actual firmware** for Linux and runs it in a
 simulated house, measuring the millilitres that really reach the tank: power cuts in the middle of a dose, router and broker
 failures, clock jumps, blocked pumps, forged messages, accelerated weeks of random faults. It needs Linux and a
 toolchain folder, `~/.cache/coralchemy-tools` or `CORALCHEMY_TOOLS`, with: `cxx` (a wrapper around `zig c++`), `data/` and `user/`
@@ -73,10 +92,14 @@ toolchain folder, `~/.cache/coralchemy-tools` or `CORALCHEMY_TOOLS`, with: `cxx`
 
 ## Limits you must know
 
-- **A shorted motor driver cannot be stopped by software.** You get an alert, but the pump runs until power is removed. Keep
-  in each bottle only what the tank could survive, and the tube outlet above the water to avoid siphoning.
+- **A pump that runs by itself cannot be stopped by software.** You get an alert, but it runs until power is removed. It is
+  unlikely: at rest the DRV8871 disconnects both motor wires, so one failed transistor is not enough. It takes a double failure,
+  a GPIO stuck high, or a positive voltage touching IN1. Fill the bottles for a week, not for a month.
+- Keep the tube outlet above the water to avoid siphoning.
 - The day changes at midnight of the configured time zone, Italy by default: set `TZ_RULE` elsewhere.
-- A wrong time received at power-on cannot be detected and can allow a second dose.
+- After more than 30 minutes without power, earlier doses still count towards the limit for 23 hours of operation, because the
+  time that passed cannot be verified. Some doses may be skipped after a long power cut.
+- A device that never comes back after a power cut shared by all of them is not reported: the others have not seen it yet.
 - Suggested doses and spacing are cautious indications, not a substitute for the product label and your own tests.
 
 | Folder | Content |

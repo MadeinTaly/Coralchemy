@@ -49,6 +49,14 @@ static void cap() {
   rollDay(k, c, N + 1320, j10); exhaust(k, c, j10);
   rollDay(k, c, N + 1320 + 1379, j10 + 1379); assert(doseError(c, k, j10 + 1379, 100));
   rollDay(k, c, N + 1320 + 1380, j10 + 1380); assert(!doseError(c, k, j10 + 1380, 6000));
+  // corrente tolta e, alla riaccensione, un'ora avanti di due giorni: la dose conta ancora, per 23 ore da acceso
+  Ledger o; o.day = D; give(o, U, 5000); give(o, U + 90, 900);
+  const uint32_t back = U + 100 + 2880;
+  Ledger near = o; assert(!offShift(near, U + 100, U + 130) && !memcmp(&near, &o, sizeof o) && !offShift(near, 0, back));
+  assert(offShift(o, U + 100, back)); rollDay(o, c, N + 100 + 2880, back);
+  assert(counted(o, back) == 5900 && doseError(c, o, back, 200) && !doseError(c, o, back, 100));
+  assert(windowUsed(o, back + 1279) == 5900 && windowUsed(o, back + 1280) == 900 && !windowUsed(o, back + 1370));
+  Ledger gone; gone.day = D; give(gone, U, 6000); assert(!offShift(gone, U + 1380, U + 9000) && !windowUsed(gone, U + 9000));  // già scaduta da acceso
   // azzeramento: riapre il massimo ma non cancella quanto è uscito
   Ledger r; r.day = D; give(r, U, 4000); r.usedUl = 0; for (uint32_t &x : r.ul) x = 0;
   assert(remaining(c, r, U) == 6000 && r.outUl == 4000);
@@ -156,7 +164,9 @@ static void runs() {
   refund(r, D, U, 3000); assert(r.usedUl == 1000 && r.outUl == 1000 && windowUsed(r, U) == 1000);
   refund(r, D - 1, U - 1440, 1000); assert(r.usedUl == 1000 && windowUsed(r, U) == 1000);
   refund(r, D, U, 9999); assert(!r.usedUl && !windowUsed(r, U));
-  assert(currentFault(0, 100) == F_NONE && currentFault(0, 600) == F_OPEN && currentFault(400, 600) == F_NONE && currentFault(1200, 600) == F_STALL);
+  assert(currentFault(0, 100, 0) == F_NONE && currentFault(0, 600, 0) == F_OPEN && currentFault(400, 600, 0) == F_NONE && currentFault(1200, 600, 0) == F_STALL);
+  assert(currentFault(525, 600, 0) == F_NONE && currentFault(525, 600, 150) == F_STALL && currentFault(290, 600, 150) == F_NONE);
+  assert(stallLimit(60) == 160 && stallLimit(400) == 800 && stallLimit(700) == 900 && stallLimit(NAN) == 900);
 }
 static void history() {
   const uint32_t T = 1800000000;

@@ -44,6 +44,7 @@ bottle 8 500000
 tank 8 0
 cup 8 0
 out 8 0
+ma 8 400
 segul 8 0
 segv 8 0
 # probes; bag: 0 = elettrodo in vasca, altrimenti pH della busta

@@ -23,7 +23,7 @@
 #endif
 static_assert(sizeof(AP_PASS) >= 9, "AP_PASS in secrets.h: almeno 8 caratteri");
 
-#define FW "1.0.0"
+#define FW "1.1.0"
 #ifndef HOST
 #define HOST "coralchemy-probes"  // si può cambiare in secrets.h
 #endif

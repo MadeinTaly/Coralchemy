@@ -70,6 +70,24 @@ inline void exhaust(Ledger &l, const Cfg &c, uint32_t m) {
   ledgerAdd(l, m, full);
 }
 
+// Riaccensione: il tempo passato a dispositivo spento lo dice solo internet, che può sbagliare. Oltre la tolleranza non fa scadere nulla:
+// le ore già scritte si spostano in avanti di tutto il buco. seen = ultimo minuto salvato da acceso. Vero se resta qualcosa che conta.
+const uint32_t OFF_TRUST_MIN = 30;
+inline bool offShift(Ledger &l, uint32_t seen, uint32_t m) {
+  if (!seen || m <= seen + OFF_TRUST_MIN) return false;
+  const Ledger old = l;
+  for (int i = 0; i < 24; i++) l.at[i] = l.ul[i] = 0;
+  for (int i = 0; i < 24; i++) {
+    if (!old.ul[i] || old.at[i] + WINDOW_MIN <= seen) continue;
+    uint32_t t = old.at[i] + (m - seen);
+    if (t > m) t = m;
+    const int k = t / 60 % 24;
+    if (t > l.at[k]) l.at[k] = t;
+    l.ul[k] += old.ul[i];
+  }
+  return windowUsed(l, m) > 0;
+}
+
 // Passa al giorno corrente. Restituisce true se il contatore è cambiato e va salvato.
 inline bool rollDay(Ledger &l, const Cfg &c, uint32_t nowMin, uint32_t m) {
   for (uint32_t &x : l.at) if (x > m + 60) x = m;  // scritte con l'orologio avanti: scadono da adesso
@@ -207,11 +225,17 @@ inline Cal calibrate(uint32_t oldFlow, uint32_t &first, uint32_t ul, uint32_t &f
   return CAL_OK;
 }
 
-// Corrente in mA. Il primo mezzo secondo è lo spunto.
-inline Fault currentFault(float mA, uint32_t ranMs) {
+// Corrente in mA. Il primo mezzo secondo è lo spunto. normal = media misurata durante la taratura, 0 = ignota.
+const float MA_OPEN = 30, MA_STALL = 900;
+inline float stallLimit(float normal) {
+  if (!(normal >= MA_OPEN)) return MA_STALL;
+  const float x = normal * 2 > normal + 100 ? normal * 2 : normal + 100;
+  return x < MA_STALL ? x : MA_STALL;
+}
+inline Fault currentFault(float mA, uint32_t ranMs, float normal) {
   if (ranMs < 500) return F_NONE;
-  if (mA < 30) return F_OPEN;
-  return mA > 900 ? F_STALL : F_NONE;
+  if (mA < MA_OPEN) return F_OPEN;
+  return mA > stallLimit(normal) ? F_STALL : F_NONE;
 }
 
 // ---------- storico delle dosi ----------
