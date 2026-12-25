@@ -13,8 +13,8 @@ on a simulated tank. Speed up time, cut the power, set the clock wrong, block a 
 Pages in English, Italian, German, French and Spanish. Alerts and confirmations from the device are in Italian or English.
 Code comments are in Italian.
 
-> **Status: not yet proven on hardware.** Everything below has been tested in simulation only. Do the first runs with water
-> and a measuring cylinder, outside the tank.
+> **Status: in use by the author, but only recently.** It has not run long enough to promise anything. The failure tests
+> described below run in simulation. Do the first runs with water and a measuring cylinder, outside the tank.
 
 ## Doser
 
