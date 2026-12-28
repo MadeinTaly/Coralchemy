@@ -11,8 +11,8 @@ export async function createDevice() {
 
   // ---------- mondo ----------
   const W = { now: Math.floor(Date.now() / 1000), litres: 200, kh: 8, ca: 425, mg: 1340, no3: 9, po4: .08, power: true, net: true, wrong: 0, probes: true, faults: M.map(() => 0), rate: M.map(() => 4), cup: 0, real: M.map(() => []), track: [], alerts: [], log: [] };
-  let np = 2, clockOff = 0, seen = 0, known = true, bootAt = W.now - 9e4, run = null, asked = {}, ids = new Set(), subs = new Set(), sampleAt = 0;
-  const S = M.map((_, i) => ({ name: 'Pompa ' + (i + 1), look: {}, model: '', expected: 0, tank: 0, left: 0, calAt: 0, first: 0, ready: false, effect: 0, faultSaid: 0 }));
+  let np = 2, clockOff = 0, seen = 0, known = true, bootAt = W.now - 9e4, run = null, asked = {}, pauseEnd = 0, pauseSaid = 0, ids = new Set(), subs = new Set(), sampleAt = 0;
+  const S = M.map((_, i) => ({ name: 'Pompa ' + (i + 1), look: {}, model: '', expected: 0, tank: 0, left: 0, calAt: 0, first: 0, ready: false, effect: 0, faultSaid: 0, skipAt: 0, idleAt: 0 }));
   const clock = () => W.now + clockOff;  // ora che il dosatore crede vera
   const stamp = () => new Date(clock() * 1000).toLocaleString(tag(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const log = s => { W.log.push(`${stamp()} ${s}`); if (W.log.length > 100) W.log.shift(); }, alert = s => { log(t('avviso: ') + s); W.alerts.unshift({ at: W.now, s }); W.alerts.length = Math.min(W.alerts.length, 30); };
@@ -34,6 +34,8 @@ export async function createDevice() {
     if (!service) { const e = str(C.begin(p, ul, clock(), slot)); if (e) return e; }
     run = { p, service, manual: !slot && !service, at: W.now, ms: service ? 180000 : C.ms(p, ul), ml: ul / 1000 }; log(service ? T`${S[p].name}: corsa di servizio` : T`${S[p].name}: dose da ${ml(ul / 1000)}`); return null;
   }
+  const resume = at => { pauseEnd = 0; for (let p = 0; p < np; p++) if (G(p, 7)) C.skipUntil(p, at); };
+  const paused = () => { if (pauseEnd && known && clock() >= pauseEnd) resume(pauseEnd); return pauseEnd; };
   // Un passo di tempo, mai più lungo di quanto serve a non saltare un evento.
   function step(dt) {
     const d = dt / 86400, coral = Math.max(0, W.kh - 5) / 3; W.kh -= .62 * d * coral; W.ca -= 4.4 * d * coral; W.mg -= .5 * d * coral; W.no3 += .55 * d; W.po4 += .004 * d;
@@ -44,10 +46,13 @@ export async function createDevice() {
     if (run && W.now - run.at >= .5 && W.faults[run.p] && W.faults[run.p] < 3) { const p = run.p, f = W.faults[p]; run.service = run.service; const back = false; stop(str(C.text(f)), back); C.fault(p, f); alert(T`${S[p].name}: ${str(C.text(f))}. Programma spento`); }
     for (let p = 0; p < np; p++) if (W.faults[p] == 3 && G(p, 8) != 3) { C.fault(p, 3); alert(T`${S[p].name}: ${str(C.text(3))}. Programma spento`); }
     if (run && W.now >= run.at + run.ms / 1000) stop('', false);
+    if (paused()) { if (W.now - pauseSaid >= 86400) { pauseSaid = W.now; alert(t('Dosaggio in pausa: le dosi programmate non partono')); } } else pauseSaid = 0;
     if (!known) return; seen = clock();
     for (let p = 0; p < np && !run; p++) {
-      const slot = C.due(p, clock()), miss = C.result(); if (miss) alert(T`${S[p].name}: ${miss} dosi saltate, non vengono recuperate`); if (!slot) continue;
-      const e = begin(p, C.perDoseUl(p), slot, false); if (e) { C.skip(p, slot); alert(T`${S[p].name}: dose saltata, ${e}`); }
+      const last = G(p, 14), days = last ? Math.floor((clock() - last) / 86400) : 0;
+      if (!(G(p, 7) && !paused() && [4, 5].includes(G(p, 6)) && days >= 3)) S[p].idleAt = 0; else if (!S[p].idleAt || W.now - S[p].idleAt >= 86400) { S[p].idleAt = W.now; alert(T`${S[p].name}: carbonio fermo da ${days} giorni, valuta di ripartire da metà dose`); }
+      const slot = C.due(p, clock()), miss = C.result(); if (paused()) { if (slot) C.skip(p, slot); continue; } if (miss) alert(T`${S[p].name}: ${miss} dosi saltate, non vengono recuperate`); if (!slot) continue;
+      const e = begin(p, C.perDoseUl(p), slot, false); if (e) { C.skip(p, slot); const say = T`${S[p].name}: dose saltata, ${e}`; if (!S[p].skipAt || W.now - S[p].skipAt >= 43200) { S[p].skipAt = W.now; alert(say); } else log(say); } else S[p].skipAt = 0;
     }
   }
   const advance = sec => { let left = sec; while (left > 1e-6) { let d = Math.min(left, 60 - W.now % 60 || 60); if (run) d = Math.min(d, Math.max(.05, run.at + run.ms / 1000 - W.now)); if (run && W.faults[run.p]) d = Math.min(d, 1); step(d); left -= d; } subs.forEach(f => f()); };
@@ -66,10 +71,10 @@ export async function createDevice() {
   // ---------- risposte del firmware ----------
   const rows = []; for (let i = 432; i > 0; i--) { const at = W.now - i * 600; rows.push([at, +pH(at).toFixed(2), +temp(at).toFixed(2), light(at)]); } sampleAt = W.now;
   const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json' } }), bad = e => J({ error: e }, 400);
-  const ask = (b, n, question, action, serious) => { if ((b.confirm || 0) > n) return null; if (b.confirm == n && asked.q == question) { asked = {}; return null; } asked = { q: question }; return J({ confirm: n, question, action, serious: !!serious }, 409); };
+  const ask = (b, n, question, action, serious, last = 0) => { if (b.confirm > n && b.confirm <= last) return null; if (b.confirm == n && asked.q == question) { asked = {}; return null; } asked = { q: question }; return J({ confirm: n, question, action, serious: !!serious }, 409); };
   const page = (u, r, x) => { const i = +new URLSearchParams(u.split('?')[1]).get('since') || 0, n = Math.min(i + 60, r.length); return J({ ...x, seq: r.length, next: n, rows: r.slice(i, n) }); };
-  const state = () => ({ fw: 'playground', lang: loc(), time_ok: known, time: stamp().replace(',', ''), minute: C.minute(clock()), now: known ? Math.floor(clock()) : 0, busy: !!run, rssi: -58, uptime_s: Math.floor(W.now - bootAt), max: NP, cal_s: 180, litres: W.litres, ina: true,
-    pumps: S.slice(0, np).map((s, p) => ({ name: s.name, kind: G(p, 6), on: !!G(p, 7), rev: G(p, 10), cap: G(p, 0) / 1000, daily: G(p, 1) / 1000, doses: G(p, 2), start: G(p, 3), end: G(p, 4), label_max: G(p, 5) / 1000, effect: s.effect, flow: G(p, 9) / 1000, fault: G(p, 8), used: G(p, 11) / 1000, counted: G(p, 12) / 1000, free: G(p, 13) / 1000, last_at: G(p, 14), running: run?.p === p, left_s: run?.p === p ? Math.max(0, Math.ceil(run.at + run.ms / 1000 - W.now)) : 0, cal_ready: s.ready, look: s.look, tank: s.tank, tank_left: s.left, model: s.model, expected: s.expected, cal_first: s.first || null, cal_days: s.calAt ? Math.floor((clock() - s.calAt) / 86400) : null, ma: run?.p === p ? 398 : 0 })),
+  const state = () => ({ fw: 'playground', lang: loc(), time_ok: known, time: stamp().replace(',', ''), minute: C.minute(clock()), now: known ? Math.floor(clock()) : 0, busy: !!run, rssi: -58, uptime_s: Math.floor(W.now - bootAt), max: NP, cal_s: 180, litres: W.litres, paused_s: !paused() ? 0 : pauseEnd == Infinity ? -1 : !known ? -2 : Math.ceil(pauseEnd - clock()), ina: true,
+    pumps: S.slice(0, np).map((s, p) => ({ name: s.name, kind: G(p, 6), on: !!G(p, 7), rev: G(p, 10), cap: G(p, 0) / 1000, daily: G(p, 1) / 1000, doses: G(p, 2), start: G(p, 3), end: G(p, 4), label_max: G(p, 5) / 1000, effect: s.effect, flow: G(p, 9) / 1000, fault: G(p, 8), used: G(p, 11) / 1000, counted: G(p, 12) / 1000, free: G(p, 13) / 1000, last_at: G(p, 14), next_ok: !G(p, 7) || !known || !!C.fits(p, clock()), running: run?.p === p, left_s: run?.p === p ? Math.max(0, Math.ceil(run.at + run.ms / 1000 - W.now)) : 0, cal_ready: s.ready, look: s.look, tank: s.tank, tank_left: s.left, model: s.model, expected: s.expected, cal_first: s.first || null, cal_days: s.calAt ? Math.floor((clock() - s.calAt) / 86400) : null, ma: run?.p === p ? 398 : 0 })),
     readings: W.probes ? [{ node: 'probes', name: 'pH', unit: '', dec: 2, value: pH(W.now), age_s: 3 }, { node: 'probes', name: 'Temperatura', unit: '°C', dec: 1, value: temp(W.now), age_s: 3 }, { node: 'lamp', name: 'Luce', unit: '%', dec: 0, value: light(W.now), age_s: 6 }] : [{ node: 'probes', name: 'pH', unit: '', dec: 2, value: rows.at(-1)[1], age_s: 1200 }], nodes: [] });
   function tests() {
     return J({ tests: WHAT.map(([name, unit, dec, max], w) => {
@@ -80,13 +85,14 @@ export async function createDevice() {
     }) });
   }
   const POST = {
-    lang: b => { api.onLang?.(b.lang); return J({ lang: b.lang }); }, stop: () => { stop(t('arresto'), true); }, litres: b => { if (!(b.litres > 0)) return bad(t('litri non validi')); W.litres = b.litres; },
+    lang: b => { api.onLang?.(b.lang); return J({ lang: b.lang }); }, stop: () => { stop(t('arresto'), true); }, litres: b => { if (!(b.litres > 0)) return bad(t('litri non validi')); const c = b.litres > W.litres && ask(b, 1, T`Litri netti della vasca: da ${Math.round(W.litres)} a ${Math.round(b.litres)}. Salgono anche il massimo di All-For-Reef e le dosi suggerite: il valore è giusto?`, t('Sì, salva')); if (c) return c; W.litres = b.litres; },
+    pause: b => { const n = b.minutes, end = n < 0 ? Infinity : n ? clock() + n * 60 : 0; if (n >= 0 && !known) return bad(t('ora sconosciuta')); const c = paused() && end < pauseEnd && ask(b, 1, n ? t('Accorciare la pausa? I programmi riprendono prima.') : t('Riprendere i programmi? Si riparte dalla prossima dose: quelle passate non vengono recuperate.'), n ? t('Accorcia') : t('Riprendi')); if (c) return c; if (!n) return void resume(clock()); pauseEnd = end; if (!run?.service) stop(t('pausa'), true); },
     pumps: b => { if (b.count < np && G(b.count, 7)) return bad(t('prima spegni il programma di questa pompa')); np = Math.max(1, Math.min(NP, b.count)); }, look: (b, s) => { s.look = b.look; }, effect: (b, s) => { s.effect = b.effect; },
     tank: (b, s) => { if (!(b.left >= 0 && b.left <= b.size)) return bad(t('tanica: contenuto fra 0 e la capienza')); s.tank = b.size; s.left = s.real = b.left; }, clear: (b, s, p) => { C.fault(p, 0); },
     config: (b, s, p) => {
-      if (b.rev != G(p, 10)) return bad(t('impostazioni cambiate da un altro dispositivo: ricontrolla e salva di nuovo')); const u = v => Math.round(v * 1000), e = str(C.propose(p, u(b.cap), u(b.daily), b.doses, b.start, b.end, u(b.label_max), G(p, 6), b.on ? 1 : 0, W.litres)); if (e) return bad(e);
+      if (b.rev != G(p, 10)) return bad(t('impostazioni cambiate da un altro dispositivo: ricontrolla e salva di nuovo')); if (b.on && !known) return bad(t('ora sconosciuta: per ora puoi solo spegnere il programma')); const u = v => Math.round(v * 1000), e = str(C.propose(p, u(b.cap), u(b.daily), b.doses, b.start, b.end, u(b.label_max), G(p, 6), b.on ? 1 : 0, W.litres)); if (e) return bad(e);
       const f = C.flags(p, clock(), W.litres), old = { cap: G(p, 0) / 1000, daily: G(p, 1) / 1000, doses: G(p, 2), on: G(p, 7) };
-      if (f & 1) { let q = `${s.name}. `; if (b.daily != old.daily || b.doses != old.doses) q += T`Da ${ml(old.daily)} in ${old.doses} a ${ml(b.daily)} in ${b.doses}. `; if (b.cap != old.cap) q += T`Blocco da ${ml(old.cap)} a ${ml(b.cap)}. `; if (b.on && !old.on) q += t('Il programma si accende. '); if (f & 2) q += t('ATTENZIONE: aumento troppo rapido in una settimana. Può togliere ossigeno alla vasca: aumenta a piccoli passi. '); if (f & 4) q += t('Il blocco supera il massimo in etichetta per la tua vasca. '); const c = ask(b, 1, q, t('Salva'), f & 6); if (c) return c; }
+      if (f & 1) { let q = `${s.name}. `; if (b.daily != old.daily || b.doses != old.doses) q += T`Da ${ml(old.daily)} in ${old.doses} a ${ml(b.daily)} in ${b.doses}. `; if (b.cap != old.cap) q += T`Blocco da ${ml(old.cap)} a ${ml(b.cap)}. `; if (b.on && !old.on) q += t('Il programma si accende. '); if (f & 2) q += t('ATTENZIONE: aumento troppo rapido in una settimana. Può togliere ossigeno alla vasca: aumenta a piccoli passi. '); if (f & 8) q += T`ATTENZIONE: il produttore di All-For-Reef indica di partire da ${ml(5 * W.litres / 100)} al giorno. Vai oltre solo se è già la tua dose abituale. `; if (f & 4) q += t('Il blocco supera il massimo in etichetta per la tua vasca. '); const c = ask(b, 1, q, t('Salva'), f > 1); if (c) return c; }
       C.commit(p, clock()); s.name = b.name;
     },
     liquid: (b, s, p) => { const c = ask(b, 1, T`Pompa ${p + 1}: da ${s.name} a ${b.name}. Il programma si spegne e la tanica va reimpostata. Hai lavato il tubo?`, t('Cambia liquido'), true); if (c) return c; C.liquid(p, b.kind, Math.round((b.kind == 12 && !b.label_max ? 25 : b.label_max) * 1000)); Object.assign(s, { name: b.name, look: {}, tank: 0, left: 0, effect: 0 }); },
@@ -95,11 +101,12 @@ export async function createDevice() {
     calibrate: (b, s, p) => {
       if (!s.ready) return bad(t('prima serve una corsa completa di 3 minuti')); const f = Math.round(b.ml * 1000 / 3); if (f < 500 || f > 20000) return bad(t('misura fuori da 1,5-60 ml in 3 minuti: ripeti la corsa. Una pompa più veloce non è adatta'));
       const before = C.calFirst(p), r = C.calibrating(p, f), flow = C.result(); if (r) { s.first = b.ml; s.ready = false; return r == 2 ? bad(t('le due misure sono troppo diverse: togli l\'aria dal tubo e ripeti')) : null; }
+      const e = str(C.flowError(p, flow)); if (e) return bad(e);
       const odd = C.odd(flow, s.expected * 1000), c = ask(b, 1, T`${s.name}: portata ${ml(flow / 1000)} al minuto.` + (odd ? T` ATTENZIONE: una pompa ${s.model} dà circa ${ml(s.expected)} al minuto. Controlla la misura, l'aria nel tubo e il modello scelto.` : ''), T`Usa ${ml(flow / 1000)}`, odd); if (c) return c;
       C.flow(p, flow); C.calDone(p); Object.assign(s, { first: 0, ready: false, calAt: clock() }); void before;
     },
     model: (b, s, p) => { const c = G(p, 9) && ask(b, 1, T`${s.name}: pompa ${b.model || t('senza modello')}. La taratura si azzera e il programma si spegne: va tarata di nuovo prima di dosare.`, t('Cambia pompa'), true); if (c) return c; C.flow(p, 0); C.calDone(p); Object.assign(s, { model: b.model, expected: b.expected, first: 0, ready: false, calAt: 0 }); W.rate[p] = b.expected || 6; },
-    reset: (b, s, p) => { const n = G(p, 12) / 1000, c = ask(b, 1, T`${s.name}: azzerare il conteggio del blocco? Sono già usciti ${ml(n)}.`, t('Continua')) || ask(b, 2, T`In vasca potranno arrivare in tutto fino a ${ml(n + G(p, 0) / 1000)} di ${s.name}.`, t('Azzera e supera il blocco'), true); if (c) return c; C.resetCount(p); },
+    reset: (b, s, p) => { const n = G(p, 12) / 1000, c = ask(b, 1, T`${s.name}: azzerare il conteggio del blocco? Sono già usciti ${ml(n)}.`, t('Continua'), false, 2) || ask(b, 2, T`In vasca potranno arrivare in tutto fino a ${ml(n + G(p, 0) / 1000)} di ${s.name}.`, t('Azzera e supera il blocco'), true); if (c) return c; C.resetCount(p); },
     tests: b => { if (b.every != null) C.testEvery(b.what, b.every); else if (b.remove != null) C.testDrop(b.what, b.remove); else { if (!(b.value >= 0 && b.value <= WHAT[b.what][3])) return bad(t('valore non credibile: controlla l\'unità di misura')); C.testPut(b.what, b.value, clock()); } return tests(); },
   };
   const api = {

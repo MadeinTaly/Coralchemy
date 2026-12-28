@@ -2,7 +2,7 @@
 #pragma once
 #include "words.h"
 static const Word NODE_EN[] = {
-  {"avviso: %s", "alert: %s"}, {"rifiutato: %s", "refused: %s"}, {"troppi avvisi in coda: questo resta solo nel registro", "too many alerts queued: this one stays in the log only"}, {"richiesta non valida", "invalid request"}, {"Conferma", "Confirm"},
+  {"avviso: %s", "alert: %s"}, {"rifiutato: %s", "refused: %s"}, {"troppi avvisi in coda: questo resta solo nel registro", "too many alerts queued: this one stays in the log only"}, {"avviso non consegnato: il server risponde %d", "alert not delivered: the server answers %d"}, {"richiesta non valida", "invalid request"}, {"Conferma", "Confirm"},
   {"troppe copie MQTT: %s ignorata", "too many MQTT copies: %s ignored"}, {"copie MQTT non disponibili", "MQTT copies not available"}, {"indirizzo MQTT non valido", "invalid MQTT address"}, {"storico ripreso da %s: %d righe", "history recovered from %s: %d rows"},
   {"ESP-NOW non disponibile", "ESP-NOW not available"}, {"%s: non si sente da 15 minuti, spento o guasto", "%s: silent for 15 minutes, off or faulty"}, {"%s: di nuovo presente", "%s: present again"},
   {"rete assente, portale \"%s\" su 192.168.4.1", "no network, portal \"%s\" at 192.168.4.1"}, {"WiFi connesso, %s", "WiFi connected, %s"}, {"WiFi caduto", "WiFi lost"},

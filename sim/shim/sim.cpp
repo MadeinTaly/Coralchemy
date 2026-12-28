@@ -26,7 +26,13 @@ static bool lockstep() { return W->mode[0] == 1; }
 
 // ---------- tempo ----------
 static double mono() { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e6 + t.tv_nsec / 1e3; }
-double simNow() { return lockstep() ? W->v[0] : W->vbase[0] + (mono() - W->rbase[0]) * W->speed[0]; }
+double simNow() {
+  if (lockstep()) return W->v[0];
+  for (;;) {  // una lettura a metà del cambio di velocità farebbe tornare indietro millis()
+    const double rev = W->clock_rev[0], t = W->vbase[0] + (mono() - W->rbase[0]) * W->speed[0];
+    if (rev == W->clock_rev[0] && !((long long)rev & 1)) return t;
+  }
+}
 struct SimTimer { void (*cb)(void *); void *arg; double due = -1, period = 0; };
 static std::list<SimTimer> timers;
 static std::recursive_mutex timerLock;
@@ -276,6 +282,7 @@ int esp_mqtt_client_enqueue(esp_mqtt_client_handle_t q, const char *t, const cha
 
 int HTTPClient::POST(const String &s) {
   if (!simOnline() || !W->notify_up[0]) { simSleep(4e6); return -1; }
+  if (W->notify_up[0] > 1) return W->notify_up[0];
   char v[40]; snprintf(v, sizeof v, "%d %.0f ", NODE, simNow());
   const std::string l = v + std::string(s.c_str()) + "\n";
   const int fd = open(file("notes").c_str(), O_CREAT | O_APPEND | O_WRONLY, 0644); if (write(fd, l.data(), l.size()) < 0) perror("notes"); close(fd);

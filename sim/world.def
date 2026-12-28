@@ -5,6 +5,8 @@ speed 1 20
 vbase 1 1000000
 rbase 1 0
 v 1 1000000
+# dispari mentre rbase, vbase e speed cambiano insieme: chi legge aspetta
+clock_rev 1 0
 epoch0 1 1800000000
 seed 1 1
 # rete
@@ -12,6 +14,7 @@ router_up 1 1
 router_ch 1 6
 inet_up 1 1
 broker_up 1 1
+# 0 = irraggiungibile, 1 = buono, altrimenti il codice di errore HTTP
 notify_up 1 1
 ntp_off 1 0
 radio_loss 1 0

@@ -23,22 +23,22 @@ extern "C" {
 void X(setup)(int tzMin, int en) { tz = tzMin; english = en; }
 const char *X(text)(int fault) { static const char *F[] = {"", "pompa scollegata, non assorbe corrente", "pompa bloccata, controlla tubo e rulli", "PERICOLO: la pompa può girare da sola. Stacca subito i 12 V e togli il tubo dalla vasca"}; return tr(F[fault]); }
 
-// Configurazione: prima si propone, poi si salva. flags: 1 chiede conferma, 2 aumento troppo rapido, 4 oltre l'etichetta.
+// Configurazione: prima si propone, poi si salva. flags: 1 chiede conferma, 2 aumento troppo rapido, 4 oltre l'etichetta, 8 prima dose di All-For-Reef oltre la partenza indicata, 16 almeno il doppio.
 const char *X(propose)(int p, uint32_t cap, uint32_t daily, int doses, int start, int end, uint32_t label, int kind, int on, float litres) {
   next = cfg[p]; next.capUl = cap; next.dailyUl = daily; next.doses = doses; next.startMin = start; next.endMin = end; next.labelUl = label; next.kind = kind; next.on = on;
   if (const char *e = cfgError(next)) return tr(e);
   return tr(afrError(next, litres));
 }
 int X(flags)(int p, uint32_t now, float litres) {
-  int f = needsConfirm(cfg[p], next) ? 1 : 0;
-  if (tooFast(cfg[p], next, now, litres)) f |= 2;
-  if (litres > 0 && next.labelUl && next.capUl > litres / 100 * next.labelUl) f |= 4;
-  return f;
+  const Risk r = risks(cfg[p], next, now, litres);
+  return (needsConfirm(cfg[p], next) ? 1 : 0) | (r.fast ? 2 : 0) | (r.over ? 4 : 0) | (r.high ? 8 : 0) | (r.twice ? 16 : 0);
 }
-void X(commit)(int p, uint32_t now) { if (next.on && !cfg[p].on && led[p].lastSlot < local(now)) led[p].lastSlot = local(now); next.rev++; cfg[p] = next; }
+void X(skipUntil)(int p, uint32_t at) { if (led[p].lastSlot < local(at)) led[p].lastSlot = local(at); }
+void X(commit)(int p, uint32_t now) { const Cfg &o = cfg[p]; if (next.on && (!o.on || next.doses != o.doses || next.startMin != o.startMin || next.endMin != o.endMin)) skipUntil(p, now); next.rev++; cfg[p] = next; }
 void X(liquid)(int p, int kind, uint32_t label) { const uint32_t flow = cfg[p].flow; const uint16_t rev = cfg[p].rev; cfg[p] = Cfg{}; cfg[p].flow = flow; cfg[p].rev = rev + 1; cfg[p].kind = kind; cfg[p].labelUl = label; }
 void X(fault)(int p, int f) { cfg[p].fault = f; if (f) cfg[p].on = 0; }
 void X(flow)(int p, uint32_t ul) { cfg[p].flow = ul; if (!ul) cfg[p].on = 0; }
+const char *X(flowError)(int p, uint32_t ul) { Cfg c = cfg[p]; c.flow = ul; return tr(cfgError(c)); }
 int X(calibrating)(int p, uint32_t measured) { uint32_t f = 0; const Cal r = calibrate(cfg[p].flow, first[p], measured, f); missed = f; return r; }
 uint32_t X(calFirst)(int p) { return first[p]; }
 void X(calDone)(int p) { first[p] = 0; }
@@ -49,6 +49,7 @@ int X(odd)(uint32_t f, uint32_t expected) { return flowOdd(f, expected); }
 uint32_t X(due)(int p, uint32_t now) { const uint32_t n = local(now); rollDay(led[p], cfg[p], n, now / 60); missed = 0; return cfg[p].on ? takeSlot(cfg[p], led[p], n, missed) : 0; }
 void X(skip)(int p, uint32_t slot) { led[p].lastSlot = slot; }
 uint32_t X(nextIn)(int p, uint32_t now) { return nextDue(cfg[p], local(now)) - local(now); }
+int X(fits)(int p, uint32_t now) { return nextFits(cfg[p], led[p], local(now), now / 60); }
 uint32_t X(minute)(uint32_t now) { return local(now) % 1440; }
 uint32_t X(perDoseUl)(int p) { return perDose(cfg[p]); }
 uint32_t X(ms)(int p, uint32_t ul) { return doseMs(ul, cfg[p].flow); }

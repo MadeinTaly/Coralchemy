@@ -93,5 +93,10 @@ int main() {
   memcpy(buf, y.cols, Ser::HEAD); memcpy(buf + Ser::HEAD, two, sizeof two);
   assert(!x.merge(buf, sizeof buf - 1) && x.merge(buf, sizeof buf) == 2 && x.seq == 3 && !strcmp(x.cols[1], "ph"));
   assert(x.row[0].v[0] == 24 && x.row[0].v[1] == 8 && isnan(x.row[1].v[0]) && x.row[2].v[0] == 25);
+  // Colonne finite: si riusa solo quella senza più valori, mai una con dati o della riga in corso.
+  static Series<2, 3> z; decltype(z)::Row now = {1800000000, {1, NAN}};
+  z.col("a"); z.col("b"); assert(z.col("c") == -1 && z.reuse("c", now) == 1 && z.col("c") == 1 && z.col("a") == 0);
+  now.v[1] = 2; assert(z.reuse("d", now) == -1);
+  z.row[z.seq++] = {1800000000, {NAN, 5}}; now = {1800000600, {NAN, NAN}}; assert(z.reuse("d", now) == 0 && z.reuse("e", {1800000600, {3, NAN}}) == -1);
   puts("probes: ok");
 }

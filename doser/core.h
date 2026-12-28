@@ -140,6 +140,14 @@ inline uint32_t takeSlot(const Cfg &c, Ledger &l, uint32_t now, uint32_t &missed
   return late ? 0 : s;
 }
 
+// Vero se la prossima dose programmata starà nel blocco. Si guarda a quell'ora: nel frattempo le dosi vecchie scadono e può cambiare giorno.
+inline bool nextFits(const Cfg &c, const Ledger &l, uint32_t nowMin, uint32_t m) {
+  const uint32_t in = nextDue(c, nowMin) - nowMin;
+  Ledger f = l;
+  rollDay(f, c, nowMin + in, m + in);
+  return perDose(c) <= remaining(c, f, m + in);
+}
+
 // ---------- controlli ----------
 inline const char *cfgError(const Cfg &c) {
   if (c.capUl > UL_MAX || c.labelUl > UL_MAX) return "volume troppo alto";
@@ -186,6 +194,21 @@ inline const char *afrError(const Cfg &c, float litres) {
   if (c.kind != K_AFR) return nullptr;
   if (!(litres > 0)) return c.on ? "All-For-Reef: prima inserisci i litri netti della vasca" : nullptr;
   return c.capUl > AFR_MAX * litres * 10 + 1 ? "All-For-Reef: il blocco supera il massimo del produttore, 25 ml al giorno ogni 100 litri" : nullptr;
+}
+
+inline float labelCap(const Cfg &c, float litres) { return litres / 100 * c.labelUl; }  // massimo in etichetta per questa vasca, 0 = ignoto
+// Perché una modifica va confermata con attenzione. now = 0: ora ignota. Come tooFast, aggiorna il riferimento di b.
+struct Risk {
+  bool high, fast, over, twice;  // oltre la partenza di All-For-Reef, aumento rapido, oltre l'etichetta, almeno il doppio
+  bool any() const { return high || fast || over || twice; }
+};
+inline Risk risks(const Cfg &a, Cfg &b, uint32_t now, float litres) {
+  Risk r;
+  r.high = b.kind == K_AFR && !a.dailyUl && b.dailyUl > AFR_START * litres * 10;
+  r.fast = now && tooFast(a, b, now, litres);
+  r.over = labelCap(b, litres) > 0 && b.capUl > labelCap(b, litres);
+  r.twice = a.dailyUl && b.dailyUl >= a.dailyUl * 2;
+  return r;
 }
 
 // Minuti consigliati fra due prodotti, 0 = nessun vincolo. Indicazioni prudenti, non limiti: servono solo per avvisare.

@@ -149,11 +149,12 @@ export function createStage(redraw = () => {}) {
     }
   }
 
-  let unit = null, cols = 0; const pool = [];
+  let unit = null; const pool = [], units = new Map();  // un mobile per ogni numero di pompe in riga: sul telefono 3 pompe sono righe da 2 e da 1
   function layout(n) {
-    if (n === cols) return; cols = n; if (unit) { scene.remove(unit); unit.traverse(o => o.geometry?.dispose()); }
-    const w = n * CELL - 1.1, body = mesh(slab(w, 9.3, 3.2, 1.9, .5), M.body), shelf = mesh(slab(w, .5, 6.6, .2, .16), M.body);
-    body.position.y = PY; shelf.position.set(0, SHELF - .27, 4.0); unit = new T.Group(); unit.add(body, shelf); scene.add(unit); st.shadows(w);
+    const w = n * CELL - 1.1, old = units.get(n); if (old && old === unit) return; if (unit) scene.remove(unit);
+    if (old) { scene.add(unit = old); return st.shadows(w); }
+    const body = mesh(slab(w, 9.3, 3.2, 1.9, .5), M.body), shelf = mesh(slab(w, .5, 6.6, .2, .16), M.body);
+    body.position.y = PY; shelf.position.set(0, SHELF - .27, 4.0); unit = new T.Group(); unit.add(body, shelf); units.set(n, unit); scene.add(unit); st.shadows(w);
   }
   return {
     ratio: H / CELL,

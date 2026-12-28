@@ -22,6 +22,9 @@ Code comments are in Italian.
 - **A hard limit per pump**, valid for the calendar day and for any 23 hours, kept across restarts. Every dose is recorded
   before the pump starts: a power cut can give less, never more. Missed doses are never made up.
 - Changes that affect what reaches the tank need a confirmation enforced by the firmware; resetting the count needs two.
+- **Pause**: suspend every schedule for an hour, a day or until you resume, kept across restarts. Doses that fall in the pause are not made up.
+  Stopping the pumps only ends the current dose, and the page says when the next one runs.
+- The page warns before a dose is going to be skipped because the limit is reached.
 - Guided calibration over 3 minutes: a first result, or one more than 10 % off, must be repeated within 10 %. A reminder arrives after 30 days.
 - Current sensing detects a blocked, disconnected or shorted pump. The normal current of each pump is learned during calibration. The BOOT button stops the pumps even if the network hangs.
 - Water test log: enter KH, calcium, magnesium, nitrate and phosphate. It works out the daily
@@ -40,7 +43,7 @@ pH and temperature through an ADS1115, guided two-point pH calibration, electrod
 of history (kept by the broker, as above). `GET /api` returns the readings as JSON, ready for a Home Assistant REST sensor.
 
 Devices exchange **state only, never commands**, and no reading from another device can change a dose. If one goes silent for 15
-minutes, the others send an alert.
+minutes, or never comes back after a power cut, the others send an alert.
 
 ## Wiring the doser
 
@@ -104,7 +107,6 @@ toolchain folder, `~/.cache/coralchemy-tools` or `CORALCHEMY_TOOLS`, with: `cxx`
 - The day changes at midnight of the configured time zone, Italy by default: set `TZ_RULE` elsewhere.
 - After more than 30 minutes without power, earlier doses still count towards the limit for 23 hours of operation, because the
   time that passed cannot be verified. Some doses may be skipped after a long power cut.
-- A device that never comes back after a power cut shared by all of them is not reported: the others have not seen it yet.
 - Suggested doses and spacing are cautious indications, not a substitute for the product label and your own tests.
 
 | Folder | Content |

@@ -6,9 +6,11 @@
 #include <errno.h>
 struct Week { double next, router, inet, broker, clock, fault[2], reset; uint32_t n; int count[12]; };  // istanti di fine, 0 = niente in corso
 static Week *K; static int weekMode = -1, weekFd = -1;
-static std::string weekOut;
-static void weekPost(const char *path, const std::string &body) {
+// La domanda del firmware si accetta come fa la pagina: si ripete il comando con la conferma.
+static std::string weekPath, weekBody; static bool weekAsked;
+static void weekPost(const std::string &path, const std::string &body) {
   if (weekFd >= 0 || !simOnline()) return;
+  weekPath = path; weekBody = body; weekAsked = false;
   struct sockaddr_in a = {}; a.sin_family = AF_INET; a.sin_port = htons(80); a.sin_addr.s_addr = inet_addr(nodeIp(0));
   weekFd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
   if (connect(weekFd, (sockaddr *)&a, sizeof a)) { close(weekFd); weekFd = -1; return; }
@@ -24,7 +26,7 @@ void simScript() {
   }
   const double now = simNow(), MIN = 60e6;
   if (now >= atof(getenv("SIM_UNTIL"))) simDie(42);
-  if (weekFd >= 0) { char b[2000]; const int n = recv(weekFd, b, sizeof b, MSG_DONTWAIT); if (n == 0 || (n < 0 && errno != EAGAIN)) { close(weekFd); weekFd = -1; } }
+  if (weekFd >= 0) { char b[2000]; const int n = recv(weekFd, b, sizeof b, MSG_DONTWAIT); if (n > 0 && !strncmp(b, "HTTP/1.1 409", 12)) weekAsked = true; if (n == 0 || (n < 0 && errno != EAGAIN)) { close(weekFd); weekFd = -1; if (weekAsked && weekBody.find("confirm") == std::string::npos) weekPost(weekPath, weekBody.substr(0, weekBody.size() - 1) + ",\"confirm\":1}"); } }
   const auto over = [&](double &t) { if (!t || now < t) return false; t = 0; return true; };
   if (over(K->router)) W->router_up[0] = 1;
   if (over(K->inet)) W->inet_up[0] = 1;
@@ -37,7 +39,7 @@ void simScript() {
   K->next = now + U(3, 40) * MIN;
   const int p = g() % 2, what = g() % 12; char b[300];
   const auto config = [&](bool on, int start, int doses, uint32_t daily) {
-    snprintf(b, sizeof b, "{\"pump\":%d,\"rev\":%u,\"name\":\"%s\",\"on\":%s,\"cap\":%.3f,\"daily\":%.3f,\"doses\":%d,\"start\":%d,\"end\":%d,\"label_max\":0,\"confirm\":9}", p, cfg[p].rev, NAME[p], on ? "true" : "false", cfg[p].capUl / 1000.0, daily / 1000.0, doses, start, start);
+    snprintf(b, sizeof b, "{\"pump\":%d,\"rev\":%u,\"name\":\"%s\",\"on\":%s,\"cap\":%.3f,\"daily\":%.3f,\"doses\":%d,\"start\":%d,\"end\":%d,\"label_max\":0}", p, cfg[p].rev, NAME[p], on ? "true" : "false", cfg[p].capUl / 1000.0, daily / 1000.0, doses, start, start);
     weekPost("/api/config", b);
   };
   K->count[what]++;
@@ -47,7 +49,7 @@ void simScript() {
     case 2: W->router_up[0] = 0; K->router = now + U(.2, 90) * MIN; break;
     case 3: W->inet_up[0] = 0; K->inet = now + U(1, 120) * MIN; break;
     case 4: W->broker_up[0] = 0; K->broker = now + U(1, 300) * MIN; break;
-    case 5: case 6: snprintf(b, sizeof b, "{\"pump\":%d,\"ml\":%.2f,\"id\":\"w%u\",\"confirm\":9}", p, U(.1, 4), K->n); weekPost("/api/dose", b); K->next = now + U(.05, 2) * MIN; break;
+    case 5: case 6: snprintf(b, sizeof b, "{\"pump\":%d,\"ml\":%.2f,\"id\":\"w%u\"}", p, U(.1, 4), K->n); weekPost("/api/dose", b); K->next = now + U(.05, 2) * MIN; break;
     case 7: weekPost("/api/stop", "{}"); break;
     case 8: if (g() % 3 == 0) { W->fault[p] = 1 + g() % 2; K->fault[p] = now + U(1, 60) * MIN; } break;
     case 9: snprintf(b, sizeof b, "{\"pump\":%d}", p); weekPost("/api/clear", b); K->next = now + .2 * MIN; break;

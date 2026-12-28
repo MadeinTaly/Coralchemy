@@ -23,7 +23,7 @@ def unix(p): s = socket.socket(socket.AF_UNIX); s.connect(p); return s
 class Ui(sim.Ui):
     def do_GET(s):  # i collegamenti fra dispositivi puntano agli indirizzi della rete isolata: qui diventano le porte locali
         f = os.path.basename(s.path.split('?')[0])
-        if f not in ('doser.js', 'probes.js'): return super().do_GET()
+        if f not in ('doser.js', 'probes.js', 'common.js'): return super().do_GET()
         t = open(f'{build.P}/ui/{f}').read().replace('`http://${n.ip}/`', "({%s})[n.ip] || '#'" % ', '.join(f"'{sim.IP[n]}': 'http://127.0.0.1:{p}/'" for n, p in PORTE.items())).encode()
         s.send_response(200); s.send_header('Content-Type', 'text/javascript; charset=utf-8'); s.send_header('Content-Length', str(len(t))); s.end_headers(); s.wfile.write(t)
 def main(a):

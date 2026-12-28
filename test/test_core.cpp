@@ -172,6 +172,24 @@ static void runs() {
   assert(currentFault(525, 600, 0) == F_NONE && currentFault(525, 600, 150) == F_STALL && currentFault(290, 600, 150) == F_NONE);
   assert(stallLimit(60) == 160 && stallLimit(400) == 800 && stallLimit(700) == 900 && stallLimit(NAN) == 900);
 }
+static void next() {
+  const Cfg c = pump();  // 6 dosi da 1 ml, blocco 6 ml
+  Ledger l; l.day = D; give(l, U + 600, 5000);
+  assert(nextFits(c, l, N + 700, U + 700));
+  give(l, U + 650, 1000); assert(!nextFits(c, l, N + 700, U + 700));   // blocco pieno: alle 14 non esce
+  Cfg one = c; one.doses = 1; one.dailyUl = one.capUl;                  // tutto in una volta: domani alla stessa ora passa
+  Ledger d; d.day = D; give(d, U + 602, 6000); d.lastSlot = N + 600;
+  assert(!remaining(one, d, U + 700) && nextFits(one, d, N + 700, U + 700));
+  Ledger x; x.day = D; exhaust(x, c, U + 700); assert(!nextFits(c, x, N + 700, U + 700));  // dopo un salto dell'orologio
+}
+static void danger() {
+  Cfg a = pump(), b = a; a.dailyUl = b.dailyUl = 1000;
+  assert(!risks(a, b, 1800000000, 200).any());
+  b.dailyUl = 2000; assert(risks(a, b, 1800000000, 200).twice && !risks(a, b, 1800000000, 200).fast);
+  b.labelUl = 2000; b.capUl = 4000; assert(!risks(a, b, 0, 200).over); b.capUl = 4001; assert(risks(a, b, 0, 200).over && !risks(a, b, 0, 0).over);
+  a = b = Cfg{}; b.kind = K_AFR; b.dailyUl = 10000; assert(!risks(a, b, 0, 200).high); b.dailyUl = 10001; assert(risks(a, b, 0, 200).high);
+  a = b = pump(); a.kind = b.kind = K_CARBON; b.dailyUl = 9000; assert(risks(a, b, 1800000000, 200).fast && !risks(a, b, 0, 200).fast);
+}
 static void history() {
   const uint32_t T = 1800000000;
   HistRow ring[8] = {{T + 500, 10, 0, 0}, {T + 600, 20, 1, 0}}, old[5];
@@ -190,6 +208,6 @@ static void history() {
 }
 
 int main() {
-  days(); cap(); slots(); year(); config(); cal(); runs(); history();
+  days(); cap(); slots(); year(); config(); cal(); runs(); next(); danger(); history();
   puts("core: ok");
 }

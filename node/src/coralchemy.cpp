@@ -62,19 +62,22 @@ void logf(const char *fmt, ...) {
 // ---------- avvisi ----------
 struct Note { char text[160]; };
 static QueueHandle_t noteQ;
+static volatile int noteRefused = 0;  // codice HTTP dell'ultimo avviso abbandonato: lo scrive il task, lo registra il loop
 static void noteTask(void *) {
   Note n;
   for (;;) {
     xQueueReceive(noteQ, &n, portMAX_DELAY);
     JsonDocument d; d["text"] = n.text; d["topic"] = "Acquario";
     String s; serializeJson(d, s);
-    for (;;) {
-      bool ok = false;
+    for (int refused = 0;;) {
+      int code = 0;
       if (WiFi.isConnected()) {
         HTTPClient h; h.setConnectTimeout(4000); h.setTimeout(4000);
-        if (h.begin(cfg.notifyUrl)) { h.addHeader("Content-Type", "application/json"); ok = h.POST(s) / 100 == 2; h.end(); }
+        if (h.begin(cfg.notifyUrl)) { h.addHeader("Content-Type", "application/json"); code = h.POST(s); h.end(); }
       }
-      if (ok) break;
+      if (code / 100 == 2) break;
+      // Un rifiuto non passa da solo e terrebbe fermi gli avvisi dopo; rete assente e server in errore invece sì.
+      if (code / 100 == 4 && code != 408 && code != 429 && ++refused >= 5) { noteRefused = code; break; }
       vTaskDelay(pdMS_TO_TICKS(30000));
     }
   }
@@ -123,11 +126,11 @@ bool body(JsonDocument &d) {
   bad("richiesta non valida");
   return false;
 }
-bool confirmed(const JsonDocument &d, int step, const String &question, const char *action, bool serious) {
+bool confirmed(const JsonDocument &d, int step, const String &question, const char *action, bool serious, int last) {
   static struct { String question; uint32_t at; } asked[4];
   static int next;
   const int got = d["confirm"] | 0;
-  if (got > step) return true;  // passo già superato: decide il successivo, che pretende la sua domanda
+  if (got > step && got <= last) return true;  // passo già superato: decide il successivo, che pretende la sua domanda
   if (got == step)
     for (auto &a : asked)
       if (a.question.length() && a.question == question && millis() - a.at < 120000) { a.question = ""; return true; }
@@ -290,6 +293,29 @@ void nodeStatus(int level, const char *fmt, ...) {
   me.level = level;
 }
 // Un dispositivo spento non può avvisare: lo fanno gli altri. Solo chi parla da sé (magic), non chi è mostrato per altra via.
+// Chi c'era prima di un riavvio e non è più tornato: dopo un blackout nessuno altrimenti ne saprebbe nulla. Si avvisa una volta e si dimentica.
+static void peersTick() {
+  struct Peer { char node[14], title[20]; };
+  static Peer saved[NODES_MAX];
+  static uint32_t last;
+  const uint32_t now = millis();
+  if (now < 900000 || (last && now - last < 600000)) return;
+  if (!last && prefs.getBytesLength("peers") == sizeof saved) {
+    prefs.getBytes("peers", saved, sizeof saved);
+    for (Peer &p : saved) {
+      p.node[sizeof p.node - 1] = p.title[sizeof p.title - 1] = 0;
+      bool here = !p.node[0];
+      for (const NodeSeen &s : nodes) here = here || (s.used && !strcmp(s.n.h.node, p.node));
+      if (!here) notify("%s: non si sente da 15 minuti, spento o guasto", p.title);
+    }
+  }
+  last = now;
+  Peer list[NODES_MAX] = {};
+  int n = 0;
+  for (const NodeSeen &s : nodes)
+    if (s.used && s.n.h.magic == NODE_MAGIC && now - s.at < 900000) { memcpy(list[n].node, s.n.h.node, sizeof list[n].node); memcpy(list[n++].title, s.n.title, sizeof list[0].title); }
+  if (memcmp(list, saved, sizeof saved) && prefs.putBytes("peers", list, sizeof list)) memcpy(saved, list, sizeof saved);
+}
 static void silentTick() {
   static Alert quiet[NODES_MAX];
   for (int i = 0; i < NODES_MAX; i++) {
@@ -317,6 +343,7 @@ static void linkTick() {
   me.h.seq = ++linkSeq;
   sendAll(&me, sizeof me);
   silentTick();
+  peersTick();
 }
 void nodeAdd(const NodeInfo &n) { nodeStore(nodes, n, millis()); }
 void nodesJson(JsonArray a) {
@@ -445,8 +472,10 @@ static void clockTick() {
 // Il firmware nuovo resta solo se il WiFi regge 60 s entro 5 minuti; altrimenti torna il precedente.
 extern "C" bool verifyRollbackLater() { return true; }
 static bool upOk = false, updated = false;
+// Senza intestazione passa solo chi non è un browser: un'altra pagina non deve poter mandare un firmware con la password già in memoria.
+static bool updateFree() { return cfg.updateNoHeader && !server.hasHeader("Origin"); }
 static void updateDone() {
-  if (!allowed(!cfg.updateNoHeader)) return;
+  if (!allowed(!updateFree())) return;
   const bool ok = updated;
   updated = false;
   logf(ok ? "aggiornamento riuscito" : "aggiornamento fallito");
@@ -457,7 +486,7 @@ static void updateChunk() {
   HTTPUpload &u = server.upload();
   if (u.status == UPLOAD_FILE_START) {
     updated = false;
-    upOk = (cfg.updateNoHeader || server.hasHeader("X-Coralchemy")) && passwordOk();
+    upOk = (updateFree() || server.hasHeader("X-Coralchemy")) && passwordOk();
     if (!upOk) return;
     requestLimit();
     if (cfg.beforeRestart) cfg.beforeRestart();
@@ -472,8 +501,8 @@ static void updateChunk() {
 
 static void go(const char *to) { server.sendHeader("Location", to); server.send(302); }
 static void routes() {
-  static const char *H[] = {"X-Coralchemy"};
-  server.collectHeaders(H, 1);
+  static const char *H[] = {"X-Coralchemy", "Origin"};
+  server.collectHeaders(H, 2);
   server.on("/", HTTP_GET, [] {
     if (onPortal()) return go("/wifi");
     if (!uiUrl.length()) return go("/mini");
@@ -544,6 +573,7 @@ void nodeLoop() {
   requestLimit();
   server.handleClient();
   esp_timer_stop(requestTimer);
+  if (noteRefused) { logf("avviso non consegnato: il server risponde %d", (int)noteRefused); noteRefused = 0; }
   wifiTick();
   copyTick();
   listenTick();

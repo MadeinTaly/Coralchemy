@@ -3,7 +3,7 @@ const acorn = require('internal/deps/acorn/acorn/dist/acorn'), walk = require('i
 const keys = new Map(), add = (k, f) => { k = k.trim() ? k : ''; if (/[A-Za-zÀ-ú]{2,}/.test(k)) keys.set(k, f); };
 const SAME = /^(Coralchemy|Kalkwasser|https:\/\/|pH|WiFi|[A-Z]\d|All-For-Reef$)/;
 (async () => {
-  for (const f of ['ui/doser.js', 'ui/probes.js', 'ui/look.js', 'ui/art.js', 'ui/i18n.js', 'demo/doser.js', 'demo/probes.js', 'demo/bar.js', 'playground/playground.js', 'playground/device.js'].filter(f => fs.existsSync(path.join(P, f)))) {
+  for (const f of ['ui/doser.js', 'ui/doser.view.js', 'ui/probes.js', 'ui/probes.view.js', 'ui/common.js', 'ui/look.js', 'ui/art.js', 'ui/i18n.js', 'demo/doser.js', 'demo/probes.js', 'demo/bar.js', 'playground/playground.js', 'playground/device.js'].filter(f => fs.existsSync(path.join(P, f)))) {
     const src = fs.readFileSync(path.join(P, f), 'utf8'), ast = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'module' }), name = c => c.type == 'Identifier' ? c.name : c.property?.name;
     walk.full(ast, n => {
       if (n.type == 'CallExpression' && ['t', 'tr'].includes(name(n.callee)) && n.arguments[0]?.type == 'Literal') add(n.arguments[0].value, f);

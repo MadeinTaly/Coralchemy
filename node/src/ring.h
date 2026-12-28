@@ -33,6 +33,17 @@ template <int COLS, int ROWS> struct Series {
     }
     return -1;
   }
+  // Colonne finite: riusa quella di una misura che non compare più in nessuna riga, né in quella che si sta scrivendo.
+  int reuse(const char *key, const Row &now) {
+    for (int i = 0; i < COLS; i++) {
+      bool any = !isnan(now.v[i]);
+      for (uint32_t r = 0; r < seq && r < (uint32_t)CAP && !any; r++) any = !isnan(row[r].v[i]);
+      if (any) continue;
+      memset(cols[i], 0, sizeof(SeriesCol)); strncpy(cols[i], key, sizeof(SeriesCol) - 1);
+      return i;
+    }
+    return -1;
+  }
   // Copia "colonne + righe" letta dal broker. Le colonne possono avere un altro ordine. Modifica data.
   int merge(uint8_t *data, int len) {
     len -= HEAD;

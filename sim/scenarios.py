@@ -164,6 +164,44 @@ def silenzio(nuova):
     c.corrente('probes', 1); c.aspetta('ritorno', 120, lambda: any('Sonde: di nuovo presente' in a for a in c.avvisi())); c.vero('un avviso solo', sum('non si sente' in a for a in c.avvisi()) == 1)
 
 @prova
+def silenzio_blackout(nuova):
+    """Corrente via per tutti: chi non si riaccende va segnalato da chi è tornato, una volta sola."""
+    c = nuova(speed=40).accendi('doser', 'probes'); c.pronto(); c.pronto('probes'); c.aspetta('si vedono', 60, lambda: any(n['node'] == 'probes' for n in c.stato()['nodes'])); c.corri(960, 200)
+    c.corrente('probes', 0); c.corrente('doser', 0); c.corrente('doser', 1); c.pronto(); n = lambda: sum('Sonde: non si sente' in a for a in c.avvisi())
+    c.corri(600, 200); c.vero('non prima del tempo', n() == 0); c.corri(400, 200); c.aspetta('avviso', 60, lambda: n() == 1)
+    c.corrente('doser', 0); c.corrente('doser', 1); c.pronto(); c.corri(1000, 200); c.vero('dimenticata dopo il primo avviso', n() == 1)
+
+@prova
+def conferme(nuova):
+    """Nessun comando salta la sua domanda dichiarandosi già confermato."""
+    c = nuova(speed=20).accendi('doser'); c.pronto(); c.programma(0, on=False); c.programma(1, on=False); p = c.pompa(0); cfg = {'pump': 0, **{k: p[k] for k in ('rev', 'name', 'on', 'doses', 'start', 'end', 'label_max')}, 'daily': 6, 'cap': 150}
+    for n in (1, 2, 9):
+        for path, b in (('/api/dose', {'pump': 0, 'ml': 1, 'id': f'n{n}'}), ('/api/config', cfg), ('/api/service', {'pump': 0}), ('/api/liquid', {'pump': 0, 'name': 'X', 'kind': 0, 'label_max': 0}), ('/api/reset', {'pump': 0})):
+            cod, j = c.http('doser', path, {**b, 'confirm': n}); c.vero(f'{path} con confirm {n}: {cod}', cod == 409 and j['question'])
+    c.vero('niente è cambiato', c.pompa(0)['cap'] == p['cap'] and not c.stato()['busy'] and c.vasca() == 0)
+    c.ok('doser', '/api/litres', litres=200); cod, q = c.http('doser', '/api/litres', {'litres': 2000}); c.vero(f'litri in aumento: {q}', cod == 409 and '200 a 2000' in q['question']); c.vero('in calo no', c.http('doser', '/api/litres', {'litres': 150})[0] == 200)
+
+@prova
+def pausa(nuova):
+    """In pausa nessuna dose programmata, anche dopo un riavvio; alla ripresa niente arretrati."""
+    c = nuova(speed=40).accendi('doser'); m = c.pronto()['minute']; c.programma(1, on=False); c.programma(0, daily=6, doses=6, start=m + 3, end=m + 33)
+    c.vero('senza password', c.http('doser', '/api/pause', {'minutes': -1}, auth=False)[0] == 401); c.vero('valori assurdi', all(c.fai('doser', '/api/pause', **b)[0] == 400 for b in ({}, {'minutes': 99999}, {'minutes': 'x'})))
+    c.aspetta('prima dose', 400, lambda: c.stato()['busy']); c.passa(3); cod, j = c.http('doser', '/api/pause', {'minutes': -1}); a = c.vasca(); c.vero(f'subito, senza domande: {cod}', cod == 200 and j['paused_s'] == -1 and not j['busy']); c.vero('dose fermata a metà', 0 < a < 1)
+    c.corrente('doser', 0); c.corrente('doser', 1); c.pronto(); c.corri(900, 200); c.vero('ferma anche dopo il riavvio', c.vasca() == a and c.stato()['paused_s'] == -1); c.vero('avviso di pausa', any('in pausa' in x for x in c.avvisi())); n = sum('saltate' in x for x in c.avvisi())
+    cod, q = c.http('doser', '/api/pause', {'minutes': 0}); c.vero('riprendere chiede conferma', cod == 409); c.ok('doser', '/api/pause', minutes=0); c.passa(5); c.vero('niente arretrati', c.vasca() == a and sum('saltate' in x for x in c.avvisi()) == n)
+    c.corri(1000, 200); c.ferma(); c.vero(f'ripartita: {c.vasca():.2f}', a + .9 < c.vasca() <= 6.05)
+    m = c.stato()['minute']; c.programma(0, daily=6, doses=6, start=m + 2, end=m + 32); c.ok('doser', '/api/pause', minutes=-1); c.w.out[1] = 1; c.passa(30); c.ok('doser', '/api/service', pump=1); a = c.vasca(); c.passa(110); c.vero('corsa di servizio in corso', c.stato()['busy']); c.ok('doser', '/api/pause', minutes=0); c.corri(120, 100); c.vero('dose caduta nella pausa durante una corsa: non parte dopo', c.vasca() == a)
+    c.programma(0, on=False); c.dose(1, 1); c.ferma(); m = c.stato()['minute']; c.programma(1, on=True, daily=1, doses=1, start=(m - 60) % 1440, end=(m - 60) % 1440); c.ok('doser', '/api/pause', minutes=4320); c.corrente('doser', 0); c.corri(4320 * 60 + 60, 200000); c.corrente('doser', 1); c.pronto(); c.aspetta('pausa scaduta da spento, carbonio fermo', 60, lambda: c.stato()['paused_s'] == 0 and any('carbonio fermo da 3 giorni' in x for x in c.avvisi())); c.programma(1, on=False)
+    c.vero('a tempo', 0 < c.ok('doser', '/api/pause', minutes=5)['paused_s'] <= 300); c.vero('accorciare chiede conferma', c.http('doser', '/api/pause', {'minutes': 1})[0] == 409); c.corri(310, 200); c.vero('finisce da sola', c.stato()['paused_s'] == 0)
+
+@prova
+def avvisi_rifiutati(nuova):
+    """Un avviso che il server rifiuta non deve bloccare per sempre quelli dopo; blocco raggiunto = un avviso, non uno per dose."""
+    c = nuova(speed=40).accendi('doser'); m = c.pronto()['minute']; c.programma(1, on=False); c.programma(0, on=False); c.dose(0, 7.8); c.ferma(); c.w.notify_up = 400
+    c.ok('doser', '/api/reset', pump=0); c.dose(0, 7.8); c.ferma(); c.corri(240, 100); c.vero('abbandonato e scritto nel registro', 'risponde 400' in c.log('doser')); c.w.notify_up = 1
+    m = c.stato()['minute']; c.programma(0, on=True, daily=6, doses=6, start=m + 2, end=m + 32); c.vero('la pagina lo sa prima', c.pompa(0)['next_ok'] is False); c.corri(1900, 200); n = sum('dose saltata' in a for a in c.avvisi()); k = c.log('doser').count('dose saltata'); c.vero(f'{n} avvisi per {k} dosi saltate', n == 1 and k >= 4)
+
+@prova
 def taratura(nuova):
     c = nuova(speed=40).accendi('doser'); c.pronto(); c.programma(0, on=False)
     c.vero('senza corsa non si salva', c.fai('doser', '/api/calibrate', pump=0, ml=4)[0] == 400)
@@ -323,6 +361,7 @@ def probes(nuova):
     for n, ph in ((1, 7), (2, 4)):
         c.w.bag = ph; c.vero('lettura non ferma rifiutata', n == 2 or c.fai('probes', '/api/cal/point', step=n, ph=ph)[0] in (200, 400)); c.aspetta(f'busta {ph}', 90, lambda: c.fai('probes', '/api/cal/point', step=n, ph=ph)[0] == 200)
     c.ok('probes', '/api/cal/save'); c.w.bag = 0; c.passa(5); c.circa('pH dopo', c.http('probes', '/api')[1]['ph'], 8.1, .03); c.corrente('probes', 0); c.corrente('probes', 1); c.pronto('probes'); c.passa(5); c.circa('taratura dopo il riavvio', c.http('probes', '/api')[1]['ph'], 8.1, .03)
+    f = b'--q\r\nContent-Disposition: form-data; name="f"; filename="a.bin"\r\n\r\nx\r\n--q--\r\n'; c.vero('firmware da un altro sito rifiutato', c.http('probes', '/update', f, marca=False, tipo='multipart/form-data; boundary=q', origine='http://altro.example')[0] == 403 and c.w.boots[1] == 2)
     c.ok('probes', '/api/probe', key='temp', on=True, lo=24, hi=27, hyst=.3, minutes=2); c.w.temp = 29; c.aspetta('avviso caldo', 200, lambda: any('troppo alto' in a for a in c.avvisi())); c.w.temp = 25; c.aspetta('rientro', 60, lambda: any('rientrato' in a for a in c.avvisi()))
     c.w.ntc_open = 1; c.aspetta('sonda staccata', 120, lambda: any('Temperatura non leggibile' in a for a in c.avvisi())); c.w.ads_dead = 1; c.aspetta('convertitore muto', 60, lambda: c.http('probes', '/api')[1]['adc'] is False); c.vero('niente valori vecchi', c.http('probes', '/api')[1]['ph'] is None)
     c.w.ads_dead = c.w.ntc_open = 0; c.aspetta('di nuovo a posto', 120, lambda: c.http('probes', '/api')[1]['temp'])

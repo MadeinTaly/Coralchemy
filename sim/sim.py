@@ -51,7 +51,7 @@ class Casa:
     def corri(s, sec, volte):  # attesa accelerata: le richieste web vogliono invece tempi umani
         prima = s.w.speed
         for v in (volte, prima):
-            m = time.monotonic_ns() / 1e3; b = s.w.vbase + (m - s.w.rbase) * s.w.speed; s.w.rbase = m; s.w.vbase = b; s.w.speed = v
+            m = time.monotonic_ns() / 1e3; b = s.w.vbase + (m - s.w.rbase) * s.w.speed; s.w.clock_rev += 1; s.w.rbase = m; s.w.vbase = b; s.w.speed = v; s.w.clock_rev += 1
             if v == volte: s.passa(sec)
     def passa(s, sec):
         fine = s.ora + sec
@@ -64,10 +64,11 @@ class Casa:
             except (OSError, http.client.HTTPException, KeyError, IndexError, ValueError, StopIteration) as e: ultimo = e
             time.sleep(.01)
         raise Rotto(f'dopo {sec} s: {cosa}' + (f' ({ultimo!r})' if ultimo else ''))
-    def http(s, nodo, path, body=None, auth=True, marca=True, metodo=None, tipo='application/json', attesa=40):
+    def http(s, nodo, path, body=None, auth=True, marca=True, metodo=None, tipo='application/json', attesa=40, origine=None):
         c = http.client.HTTPConnection(IP[nodo], 80, timeout=attesa / s.w.speed + .5); h = {}
         if auth: h['Authorization'] = 'Basic ' + base64.b64encode(f"admin:{PW[nodo] if auth is True else auth}".encode()).decode()
         if marca: h['X-Coralchemy'] = '1'
+        if origine: h['Origin'] = origine
         if body is not None and not isinstance(body, bytes): body = json.dumps(body).encode()
         if body is not None: h['Content-Type'] = tipo
         try: c.request(metodo or ('POST' if body is not None else 'GET'), path, body, h); r = c.getresponse(); t = r.read()

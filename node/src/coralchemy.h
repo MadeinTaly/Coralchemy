@@ -32,7 +32,7 @@ struct NodeConfig {
   const char *uiUrl = "", *mqttUri = "", *notifyUrl = "";   // vuoto = spento; l'indirizzo dell'interfaccia salvato da /wifi vince
   const char *tz = "";                // fuso orario, regola POSIX; vuoto = Italia
   const char *ssid = "", *pass = ""; // rete usata se in memoria non ce n'è una
-  const char *nvs = "node";          // chiavi usate: ssid, pass, uiurl, ch
+  const char *nvs = "node";          // chiavi usate: ssid, pass, uiurl, ch, lang, peers
   int txPower = -1;                  // wifi_power_t; -1 = predefinita
   int offlineRestartMin = 0;         // riavvio dopo tanti minuti senza rete e senza nessuno sul portale; 0 = mai
   const char *lang = "it";          // it, en, de, fr, es; quella scelta dalla pagina vince
@@ -51,7 +51,7 @@ void nodeStatus(int level, const char *fmt, ...) __attribute__((format(printf, 2
 bool clockJump();                       // vero una volta sola dopo un salto dell'orologio di oltre 3 minuti (l'ora legale non conta)
 
 void logf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
-bool notify(const char *fmt, ...) __attribute__((format(printf, 1, 2)));  // log + POST {"text","topic"}, ripetuto finché riesce
+bool notify(const char *fmt, ...) __attribute__((format(printf, 1, 2)));  // log + POST {"text","topic"}, ripetuto finché riesce; un messaggio rifiutato dal server si lascia dopo 5 tentativi
 // Avviso all'inizio di un problema e poi ogni "hours" ore finché dura (0 = una volta). Vero se ha avvisato ora.
 struct Alert { bool on = false; uint32_t at = 0; };
 bool alertWhile(Alert &a, bool active, int hours, const char *fmt, ...) __attribute__((format(printf, 4, 5)));
@@ -65,7 +65,8 @@ bool allowed(bool header = true);  // password (o rete del portale) e X-Coralche
 bool body(JsonDocument &d);        // allowed + JSON oggetto; se false ha già risposto
 // Popup imposto dal firmware: risponde 409 {confirm, question, action, serious} e restituisce false finché non arriva "confirm" pari
 // al passo, per la stessa identica domanda, entro 2 minuti da quando è stata posta. Saltare la domanda non si può.
-bool confirmed(const JsonDocument &d, int step, const String &question, const char *action = "Conferma", bool serious = false);
+// last: ultimo passo del comando, quando sono più di uno.
+bool confirmed(const JsonDocument &d, int step, const String &question, const char *action = "Conferma", bool serious = false, int last = 0);
 // Righe di un buffer circolare a pagine da 60 (?since=): una risposta sta nel buffer TCP e un client sparito non ferma il loop.
 template <typename F> void pages(const String &head, uint32_t seq, int cap, F line) {
   const uint32_t first = seq > (uint32_t)cap ? seq - cap : 0;
