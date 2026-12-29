@@ -2,7 +2,7 @@
 (async () => {
 'use strict';
 const BASE = (document.currentScript?.src || '').replace(/[^/]*$/, '');
-const from = f => import((BASE || './') + f), I18N = await from('i18n.js'), { t: tr, T, tag, dom, follow, picker } = I18N; await I18N.boot();
+const from = f => import((BASE || './') + f), I18N = await from('i18n.js'), { t: tr, T, tag, dom, follow, picker } = I18N; await I18N.boot(); const A = await from('themes.js'); A.boot();
 const [{ CSS, HTML }, { $, two, ago, say, commands, follower, languagePicker, neighbours, line, chartLine, grid, scrub, noChart, HEIGHT }] = await Promise.all([from('probes.view.js'), from('common.js')]);
 
 const num = (v, d = 2) => v == null ? '—' : v.toLocaleString(tag(), { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -29,7 +29,7 @@ function trend(p) {  // confronto con un'ora fa
 const COL = { ph: '#6fb4ff', temp: '#4fd6c0' }, MORE = ['#b57bf0', '#ff6b9d', '#d9c02e'], SPAN = { ph: [7.4, 8.8], temp: [20, 30] };  // fascia del quadrante: normale per una vasca marina, allargata dalle soglie
 const calm = matchMedia('(prefers-reduced-motion:reduce)'), wideQ = matchMedia('(min-width:800px)');
 let stage = null, models = [], dirty3 = true, px = 0, py = 0, tx = 0, ty = 0;
-Promise.all([import((BASE || './') + 'probes3d.js'), document.fonts.load('20px Forum').catch(() => 0), document.fonts.load('20px "Alegreya Sans"').catch(() => 0)]).then(([m]) => { stage = m.createStage(); feed(); requestAnimationFrame(frame); }).catch(e => { console.warn('3D non disponibile', e); document.body.classList.add('flat'); });
+Promise.all([import((BASE || './') + 'probes3d.js'), document.fonts.load('20px Forum').catch(() => 0), document.fonts.load('20px "Alegreya Sans"').catch(() => 0)]).then(([m]) => { stage = m.createStage(); stage.light(A.scene()); feed(); requestAnimationFrame(frame); }).catch(e => { console.warn('3D non disponibile', e); document.body.classList.add('flat'); A.thumbs(); });
 function feed() {  // passa lo stato ai modelli, solo se è cambiato
   if (!stage || !S) return;
   let extra = 0; const C = S.cal, bag = C.on ? C.points[0].ok && C.points[1].ok ? null : !C.points[0].ok ? 0 : 1 : null;
@@ -43,19 +43,19 @@ function feed() {  // passa lo stato ai modelli, solo se è cambiato
   feed.j = j; models = models.filter((m, i) => m.key == now[i]?.key); now.forEach((x, i) => { if (!models[i]) { models[i] = stage.probe(x.key); models[i].key = x.key; } models[i].set(x); });
   const r = now.length / stage.ratio, b = $('#sea').style; b.setProperty('--r', r.toFixed(4)); b.setProperty('--k', now.length); dirty3 = true;
 }
-let last3 = 0, idle3 = 0;  // idle3: pausa dopo un disegno lento, così un telefono debole resta reattivo
+let last3 = 0, idle3 = 0, shot = false;  // idle3: pausa dopo un disegno lento, così un telefono debole resta reattivo
 function frame(t) {
   requestAnimationFrame(frame);
-  if (document.hidden || document.querySelector('dialog[open]') && !wideQ.matches || t - last3 < 30 || t < idle3) return;
+  if (document.hidden || document.querySelector('dialog[open]:not(#ap)') && !wideQ.matches || t - last3 < 30 || t < idle3) return;
   last3 = t;
   let move = false; if (!calm.matches) { px += (tx - px) * .08; py += (ty - py) * .08; move = Math.abs(tx - px) + Math.abs(ty - py) > .004; }
   if (!move && !dirty3) return;
-  const c = $('#sc canvas'); if (!c) return; const b = c.getBoundingClientRect(); if (b.bottom < 0 || b.top > innerHeight) return;
-  dirty3 = false; const t0 = performance.now(); stage.draw(c, models, px, py);
+  const c = $('#sc canvas'); if (!c) return; const b = c.getBoundingClientRect(); if (shot && (b.bottom < 0 || b.top > innerHeight)) return;
+  dirty3 = false; const t0 = performance.now(); stage.draw(c, models, px, py); if (!shot) { shot = true; A.thumbs(); }
   const ms = performance.now() - t0; if (ms > 40) idle3 = performance.now() + Math.min(2000, ms * 4);
 }
 addEventListener('pointermove', e => { if (e.pointerType == 'mouse') { tx = e.clientX / innerWidth * 2 - 1; ty = 1 - e.clientY / innerHeight * 2; } }, { passive: true });
-addEventListener('resize', () => { dirty3 = true; });
+addEventListener('resize', () => { stage?.light(A.scene()); dirty3 = true; });
 
 function draw() {
   const g = $('#p'), off = down();
@@ -122,6 +122,7 @@ async function load() {
 async function log(before) { try { const r = await fetch('/log' + (before ? '?before=' + before : '')), t = await r.text(); logFirst = +r.headers.get('X-First') || 0; $('#log').textContent = before ? t + $('#log').textContent : t; $('#lo').hidden = !logFirst; } catch (e) { $('#log').textContent = tr('Registro non disponibile'); } }
 async function start() {
   document.body.removeAttribute('style'); document.title = tr('Sonde'); document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`); document.body.innerHTML = HTML; dom(document.body); $('main').insertAdjacentHTML('beforeend', picker()); languagePicker(post, () => S?.lang);
+  A.mount({ shot: () => shot && [$('#sc canvas'), S.probes.length] });
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
   const pd = $('#pd'), cd = $('#cd'), clean = f => [...f.elements].forEach(x => dirty.delete(x)); $('#sc canvas').onclick = e => { const b = e.currentTarget.getBoundingClientRect(); open(Math.min(S.probes.length - 1, Math.floor((e.clientX - b.left) / b.width * S.probes.length))); };
   document.oninput = e => { if (e.target.id == 'bp') feed(); if (e.target.closest('form')) dirty.add(e.target); if (pd.open) explain(); };

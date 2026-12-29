@@ -2,7 +2,7 @@
 (async () => {
 'use strict';
 const BASE = (document.currentScript?.src || '').replace(/[^/]*$/, '');
-const from = f => import((BASE || './') + f), I18N = await from('i18n.js'), { t: tr, T, tag, dom, follow, picker } = I18N; await I18N.boot();
+const from = f => import((BASE || './') + f), I18N = await from('i18n.js'), { t: tr, T, tag, dom, follow, picker } = I18N; await I18N.boot(); const A = await from('themes.js'); A.boot();
 const [{ CSS, markup }, { $, two, cut, ago, ask, say, commands, follower, languagePicker, neighbours, line, chartLine, grid, scrub, noChart, HEIGHT }] = await Promise.all([from('doser.view.js'), from('common.js')]);
 const KINDS = [tr('Altro'), tr('Nitrato'), tr('Fosfato'), tr('Nitrato e fosfato'), tr('Carbonio (etanolo, aceto, NOPOX e simili)'), tr('Carbonio con nutrienti'), tr('Aminoacidi'), tr('Calcio'), tr('Alcalinità (KH)'), tr('Magnesio'), tr('Kalkwasser'), tr('Oligoelementi'), tr('All-For-Reef (tutto in uno)')];
 
@@ -47,12 +47,12 @@ function headline() {
 }
 const key = r => r.node + '/' + r.name;
 function reads() {
-  const g = $('#rd'), R = S.readings || [];
+  const g = $('#rd'), R = (S.readings || []).filter(r => A.shows(key(r), r.value == null || r.age_s > 60));
   while (g.children.length > R.length) g.lastChild.remove();
-  while (g.children.length < R.length) { g.insertAdjacentHTML('beforeend', '<button class="rd" aria-haspopup="dialog"><span></span><b></b><small></small><svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><path/></svg></button>'); const i = g.children.length - 1; g.lastChild.onclick = () => openChart(key(S.readings[i])); }
+  while (g.children.length < R.length) g.insertAdjacentHTML('beforeend', '<button class="rd" aria-haspopup="dialog"><span></span><b></b><small></small><svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><path/></svg></button>');
   R.forEach((r, i) => {
     const e = g.children[i], [n, v, a, s] = e.children, old = r.age_s > 60, ko = r.value == null, c = ser.cols.indexOf(key(r));
-    e.classList.toggle('old', old || ko); n.textContent = tr(r.name); v.textContent = ko ? '—' : num(r.value, r.dec, r.dec);
+    e.onclick = () => openChart(key(r)); e.classList.toggle('old', old || ko); n.textContent = tr(r.name); v.textContent = ko ? '—' : num(r.value, r.dec, r.dec);
     if (r.unit && !ko) { const u = document.createElement('i'); u.textContent = r.unit; v.append(u); }
     a.textContent = old ? T`Nessun dato da ${ago(r.age_s)}, le pompe continuano` : ko ? tr('Sensore guasto') : '';
     s.firstChild.setAttribute('d', line(ser.rows, c, 300, 3, 37).d);
@@ -80,13 +80,13 @@ function testPanel() {
   const L = $('#tl'); L.replaceChildren(...R.slice().reverse().map(r => { const li = document.createElement('li'), s = document.createElement('span'), x = document.createElement('button'); const on = new Date(r[0] * 1000).toLocaleDateString(tag(), { day: 'numeric', month: 'short' }), what = `${num(+r[1], t.dec, t.dec)} ${u}`; s.textContent = `${on}: ${what}`; x.className = 'b'; x.textContent = tr('Elimina'); x.setAttribute('aria-label', T`Elimina il test del ${on}: ${what}`); x.onclick = async () => await ask({ question: T`Eliminare il test del ${on}: ${what}? Il consumo si ricalcola senza.`, action: tr('Elimina') }) && post('/api/tests', { what: wi, remove: r[0] }, tr('Test eliminato')).then(ok => ok && loadTests().then(testPanel)); li.append(s, x); return li; }));
   const g = $('#tc'), w = g.clientWidth || 340, H = 130; if (R.length < 2) { g.style.height = 0; g.innerHTML = ''; return; }
   const v = R.map(r => +r[1]), lo = Math.min(...v), hi = Math.max(...v), pad = Math.max((hi - lo) * .2, 10 ** -t.dec), t0 = R[0][0], t1 = R.at(-1)[0], X = a => 44 + (a - t0) / (t1 - t0 || 1) * (w - 56), Y = a => 12 + (hi + pad - a) / (hi - lo + 2 * pad) * (H - 24);
-  g.style.height = H + 18 + 'px'; g.setAttribute('viewBox', `0 0 ${w} ${H + 18}`); g.innerHTML = `<text x="38" y="${Y(hi) + 4}" text-anchor="end">${num(hi, t.dec, t.dec)}</text>${hi > lo ? `<text x="38" y="${Y(lo) + 4}" text-anchor="end">${num(lo, t.dec, t.dec)}</text>` : ''}<path d="${R.map((r, i) => (i ? 'L' : 'M') + X(r[0]).toFixed(1) + ' ' + Y(+r[1]).toFixed(1)).join('')}" fill="none" stroke="#f2a541" stroke-width="2.2"/>${R.map(r => `<circle cx="${X(r[0]).toFixed(1)}" cy="${Y(+r[1]).toFixed(1)}" r="4.5" fill="#f2a541" stroke="#0c1530" stroke-width="2"/>`).join('')}<text x="44" y="${H + 14}">${new Date(t0 * 1000).toLocaleDateString(tag(), { day: 'numeric', month: 'short' })}</text><text x="${w - 12}" y="${H + 14}" text-anchor="end">${new Date(t1 * 1000).toLocaleDateString(tag(), { day: 'numeric', month: 'short' })}</text>`;
+  g.style.height = H + 18 + 'px'; g.setAttribute('viewBox', `0 0 ${w} ${H + 18}`); g.innerHTML = `<text x="38" y="${Y(hi) + 4}" text-anchor="end">${num(hi, t.dec, t.dec)}</text>${hi > lo ? `<text x="38" y="${Y(lo) + 4}" text-anchor="end">${num(lo, t.dec, t.dec)}</text>` : ''}<path d="${R.map((r, i) => (i ? 'L' : 'M') + X(r[0]).toFixed(1) + ' ' + Y(+r[1]).toFixed(1)).join('')}" fill="none" style="stroke:var(--acc)" stroke-width="2.2"/>${R.map(r => `<circle cx="${X(r[0]).toFixed(1)}" cy="${Y(+r[1]).toFixed(1)}" r="4.5" style="fill:var(--acc);stroke:var(--sf)" stroke-width="2"/>`).join('')}<text x="44" y="${H + 14}">${new Date(t0 * 1000).toLocaleDateString(tag(), { day: 'numeric', month: 'short' })}</text><text x="${w - 12}" y="${H + 14}" text-anchor="end">${new Date(t1 * 1000).toLocaleDateString(tag(), { day: 'numeric', month: 'short' })}</text>`;
 }
 
 // ---------- pompe in 3D ----------
 const calm = matchMedia('(prefers-reduced-motion:reduce)'), wideQ = matchMedia('(min-width:800px)');
 let stage = null, LK = null, models = [], dirty3 = true, px = 0, py = 0, tx = 0, ty = 0;
-import((BASE || './') + 'look.js').then(m => { LK = m; lookInit(); return import((BASE || './') + 'pump3d.js'); }).then(m => { stage = m.createStage(() => { dirty3 = true; }); $('#p').style.setProperty('--h', stage.ratio * 100 + '%'); feed(); requestAnimationFrame(frame); return Promise.all([document.fonts.load('700 40px "Alegreya Sans"'), document.fonts.load('italic 700 40px Gelasio')]).then(() => { models.forEach(m => m.text = ''); feed.j = ''; feed(); }); }).catch(e => { console.warn('3D non disponibile', e); $('#p').classList.add('flat'); });
+import((BASE || './') + 'look.js').then(m => { LK = m; lookInit(); return import((BASE || './') + 'pump3d.js'); }).then(m => { stage = m.createStage(() => { dirty3 = true; }); stage.light(A.scene()); $('#p').style.setProperty('--h', stage.ratio * 100 + '%'); feed(); requestAnimationFrame(frame); return Promise.all([document.fonts.load('700 40px "Alegreya Sans"'), document.fonts.load('italic 700 40px Gelasio')]).then(() => { models.forEach(m => m.text = ''); feed.j = ''; feed(); }); }).catch(e => { console.warn('3D non disponibile', e); $('#p').classList.add('flat'); A.thumbs(); });
 const perRow = n => !wideQ.matches ? Math.min(n, 2) : n <= 4 ? n : n <= 6 ? 3 : 4;
 let preview = null, shelf = 'Tutti';  // preview: aspetto provato e non ancora salvato, della sola pompa aperta
 const CP = [['#cb', '#lb', 'BOTTLES'], ['#ca', '#la', 'ARTS'], ['#cc', '#lc', 'COVERS']], DYE = { clear: '#f4f5f2', smoke: '#5d564c', purple: '#8f86ea', red: '#e8637a', green: '#4fcfa2', yellow: '#eddb4a' };
@@ -159,7 +159,7 @@ function feed() {  // passa lo stato ai modelli
   if (j == feed.j) return;
   feed.j = j; now.forEach((x, i) => (models[i] ||= stage.pump()).set(x, calm.matches)); dirty3 = true;
 }
-let last3 = 0, idle3 = 0;  // idle3: se il telefono fatica a disegnare si anima meno
+let last3 = 0, idle3 = 0, shot = false;  // idle3: se il telefono fatica a disegnare si anima meno
 function frame(t) {
   requestAnimationFrame(frame);
   const dt = Math.min(.25, (t - last3) / 1000);
@@ -171,13 +171,14 @@ function frame(t) {
   document.querySelectorAll('.rw').forEach(r => {
     const at = +r.dataset.at, to = at + r.children.length - 1; if (all || move.slice(at, to).some(Boolean)) r.stale = true;
     if (!r.stale) return;  // il riquadro conserva il disegno: scorrere non costa nulla
-    const b = r.getBoundingClientRect(); if (b.bottom < 0 || b.top > innerHeight) return;
+    const b = r.getBoundingClientRect(); if (shot && (b.bottom < 0 || b.top > innerHeight)) return;
     r.stale = !r.firstChild.clientWidth; stage.draw(r.firstChild, models.slice(at, to), px, py);
   });
+  if (!shot) { shot = true; A.thumbs(); }
   const ms = performance.now() - t0; if (ms > 40) idle3 = performance.now() + Math.min(2000, ms * 4);
 }
 addEventListener('pointermove', e => { if (e.pointerType == 'mouse') { tx = e.clientX / innerWidth * 2 - 1; ty = 1 - e.clientY / innerHeight * 2; } }, { passive: true });
-addEventListener('resize', () => { dirty3 = true; if (S && $('#p').dataset.c != perRow(S.pumps.length)) draw(); });
+addEventListener('resize', () => { stage?.light(A.scene()); dirty3 = true; if (S && $('#p').dataset.c != perRow(S.pumps.length)) draw(); });
 function draw() {
   const g = $('#p'), n = S.pumps.length, c = perRow(n);
   if (g.dataset.n != n || g.dataset.c != c) {
@@ -277,7 +278,7 @@ function light(L, c, w) {
   const R = ser.rows.filter(q => q[0] >= L.t0 && q[0] <= L.t1);
   return R.map((q, i) => {
     const end = R[i + 1]?.[0] ?? q[0] + 600, x = Math.round(L.x(q[0]));
-    return q[c + 1] > 0 && end - q[0] < 1800 ? `<rect shape-rendering="crispEdges" x="${x}" y="12" width="${Math.round(L.x(end)) - x}" height="${HEIGHT - 12}" fill="#ffd98a" opacity="${(q[c + 1] / 100 * .3).toFixed(3)}"/>` : '';
+    return q[c + 1] > 0 && end - q[0] < 1800 ? `<rect shape-rendering="crispEdges" x="${x}" y="12" width="${Math.round(L.x(end)) - x}" height="${HEIGHT - 12}" style="fill:var(--lamp)" opacity="${(q[c + 1] / 100 * .3).toFixed(3)}"/>` : '';
   }).join('') + `<text x="${w - 8}" y="26" text-anchor="end">${tr('Giallo: luce della lampada')}</text>`;
 }
 
@@ -290,6 +291,7 @@ async function load() {
 async function start() {
   document.body.removeAttribute('style'); document.title = tr('Dosatore');
   document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`); document.body.innerHTML = markup(KINDS); dom(document.body); $('main').insertAdjacentHTML('beforeend', picker()); languagePicker(post, () => S?.lang); dlg = $('#dlg'); cdlg = $('#cd');
+  A.mount({ readings: () => (S?.readings || []).map(r => [key(r), tr(r.name)]), redraw: () => S && reads(), shot: () => { const r = $('.rw'); return shot && [r.firstChild, r.children.length - 1]; } });
   document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
   cdlg.onclick = e => { if (e.target == cdlg) cdlg.close(); };
   const keep = () => dirty.size && !say(tr('Modifiche non salvate: salva, oppure premi Chiudi per scartarle.'));

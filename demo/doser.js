@@ -20,7 +20,7 @@ const q = (b, n, question, action, serious) => (b.confirm || 0) < n && { status:
 const err = e => ({ status: 400, j: { error: e } });
 function api(u, b) {
   tick(); const p = P[b.pump];
-  if (u == '/api/lang') { localStorage.setItem('coralchemy-lang', b.lang); location.reload(); return; }
+  if (u == '/api/lang') { try { localStorage.setItem('coralchemy-lang', b.lang); } catch (e) { /* memoria bloccata */ } location.reload(); return; }
   if (u == '/api/stop') { if (run) finish(); return; }
   if (u == '/api/pause') { const c = !b.minutes && q(b, 1, CT.t('Riprendere i programmi? Si riparte dalla prossima dose: quelle passate non vengono recuperate.'), CT.t('Riprendi')); if (c) return c; hold = b.minutes < 0 ? -1 : b.minutes ? now() + b.minutes * 60000 : 0; if (hold && run && !run.service) finish(); return; }
   if (u == '/api/litres') { litres = b.litres; return; }

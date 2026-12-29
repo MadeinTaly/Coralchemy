@@ -168,5 +168,6 @@ export function createStage(redraw = () => {}) {
       st.draw(canvas, Math.round(w / pumps.length * H / CELL), TOP, BOT, px, py);
     },
     lost: st.lost,
+    light: st.light,
   };
 }

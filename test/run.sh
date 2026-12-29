@@ -9,5 +9,6 @@ for t in test_*.cpp; do
 done
 node test_look.mjs
 node --expose-internals lang.cjs
+node themes.cjs
 node test_playground.mjs
 python3 test_words.py

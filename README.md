@@ -34,6 +34,7 @@ Code comments are in Italian.
 - Product showcase: pick a known supplement or carbon source, vodka included, and its type and the maker's maximum are filled in.
 - Configurable look: bottle, illustration, pump cover and colours, or a photo of your own label. Live preview, saved from the page or from a
   [YAML file](docs/pumps.yaml). Drawing only: it cannot change doses or limits.
+- Six page themes, light and dark, with your own control colour and text size, on the doser and on the probes. Saved in the browser; red stays reserved for stop and faults.
 - 30 days of history, kept across restarts by an MQTT broker; without one it starts over.
 - Optional, read-only, over the same broker: shows the light of a [Heliarch](https://github.com/MadeinTaly/Heliarch) lamp next to pH and doses.
 

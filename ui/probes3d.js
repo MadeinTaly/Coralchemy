@@ -89,6 +89,7 @@ export function createStage() {
   return {
     ratio: H / CELL,
     probe: k => new Probe(k),
+    light(o) { st.light(o); M.pit.color.set(o.pit); },
     draw(canvas, probes, px = 0, py = 0) {
       const w = canvas.clientWidth; if (!w) return;
       layout(probes.length);

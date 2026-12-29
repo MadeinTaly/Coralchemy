@@ -38,6 +38,8 @@ export function createStudio() {
   const cam = new T.PerspectiveCamera(15, 1, 10, 200); let W = 0, H = 0, D = 0;
   return {
     scene,
+    // Luce del tema (scene() in themes.js).
+    light(o) { renderer.toneMappingExposure = o.exp; scene.environmentIntensity = o.env; key.color.set(o.key); key.intensity = o.keyI; key.position.set(...o.at); rim.color.set(o.rim); rim.intensity = o.rimI; },
     lost: () => renderer.getContext().isContextLost(),
     shadows(w) { const c = key.shadow.camera; c.left = -w / 2 - 3; c.right = w / 2 + 3; c.top = 13; c.bottom = -13; c.near = 5; c.far = 60; c.updateProjectionMatrix(); },
     // Inquadra da top a bottom (unità di scena) e copia nel canvas 2D. px/py: puntatore, da -1 a 1.
