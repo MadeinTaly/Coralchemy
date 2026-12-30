@@ -180,7 +180,7 @@ void apiState() {
     const State &s = st[i];
     const Probe &p = PROBES[i];
     o["key"] = p.key; o["name"] = p.name; o["unit"] = p.unit; o["dec"] = p.decimals; o["on"] = s.on; o["fault"] = s.fault || !adsOk; o["alarm"] = s.alarm.state; o["ch"] = p.ch;
-    put(o["value"], value[i]); put(o["lo"], s.limit.lo); put(o["hi"], s.limit.hi); o["hyst"] = s.limit.hyst; o["minutes"] = s.limit.minutes; o["min"] = p.lo; o["max"] = p.hi;
+    put(o["value"].to<JsonVariant>(), value[i]); put(o["lo"].to<JsonVariant>(), s.limit.lo); put(o["hi"].to<JsonVariant>(), s.limit.hi); o["hyst"] = s.limit.hyst; o["minutes"] = s.limit.minutes; o["min"] = p.lo; o["max"] = p.hi;
   }
   for (int c = 0; c < 4; c++) { put(d["v"][c].to<JsonVariant>(), volts[c]); put(d["span"][c].to<JsonVariant>(), span(c)); }
   JsonObject c = d["cal"].to<JsonObject>();
